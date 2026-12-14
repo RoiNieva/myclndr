@@ -38,11 +38,34 @@ function clamp(n: number, min: number, max: number) {
 }
 
 export function buildDaySummary(events: EventItem[], timeFormat: Settings['timeFormat'], date = new Date()): string {
+  // include recurring occurrences for this day
   const sameDay = events
-    .filter((e) => {
-      const d = new Date(e.start)
-      return d.getFullYear() === date.getFullYear() && d.getMonth() === date.getMonth() && d.getDate() === date.getDate()
-        && e.status !== 'cancelled'
+    .flatMap((e) => {
+      const start = new Date(e.start)
+      if (Number.isNaN(start.getTime()) || e.status === 'cancelled') return []
+      const rule = e.recurrenceRule ?? 'none'
+      let matches = false
+      if (rule === 'none') {
+        matches = start.getFullYear() === date.getFullYear() && start.getMonth() === date.getMonth() && start.getDate() === date.getDate()
+      } else if (rule === 'daily') {
+        const base = new Date(start.getFullYear(), start.getMonth(), start.getDate())
+        const day = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+        matches = day >= base
+      } else if (rule === 'weekly') {
+        const base = new Date(start.getFullYear(), start.getMonth(), start.getDate())
+        const day = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+        matches = day >= base && start.getDay() === date.getDay()
+      } else if (rule === 'monthly') {
+        const base = new Date(start.getFullYear(), start.getMonth(), start.getDate())
+        const day = new Date(date.getFullYear(), date.getMonth(), date.getDate())
+        const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate()
+        const target = Math.min(start.getDate(), lastDay)
+        matches = day >= base && date.getDate() === target
+      }
+      if (!matches) return []
+      const occStart = new Date(date)
+      occStart.setHours(start.getHours(), start.getMinutes(), start.getSeconds(), start.getMilliseconds())
+      return [{ ...e, start: occStart.toISOString() }]
     })
     .sort((a, b) => a.start.localeCompare(b.start))
 

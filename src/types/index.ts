@@ -1,4 +1,5 @@
 export type EventStatus = 'scheduled' | 'completed' | 'cancelled'
+export type RecurrenceRule = 'none' | 'daily' | 'weekly' | 'monthly'
 
 export interface EventItem {
   id: string
@@ -13,7 +14,7 @@ export interface EventItem {
   color?: string | null
   reminderMinutes: number[]
   status: EventStatus
-  recurrenceRule?: string | null
+  recurrenceRule: RecurrenceRule
   seriesId?: string | null
   createdAt: string
   updatedAt: string
@@ -95,4 +96,5 @@ export interface EventDraft {
   categoryId: string
   reminderMinutes: number[]
   status: EventStatus
+  recurrenceRule: RecurrenceRule
 }

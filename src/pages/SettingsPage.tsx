@@ -54,6 +54,18 @@ export default function SettingsPage() {
     if (!ok) alert('Voice is not available. Make sure voice is enabled and your browser supports speech synthesis.')
   }
 
+  function handleVoiceEnabledChange(enabled: boolean) {
+    const next = { ...local, voice: { ...local.voice, enabled } }
+    setLocal(next)
+    // Speak only when user explicitly enables voice
+    if (enabled) {
+      // use next.voice directly so it speaks even before save
+      speak('Voice enabled. I will speak when you ask me to read your day or when a reminder needs attention.', next.voice)
+    } else {
+      stopSpeaking()
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div>
@@ -140,7 +152,7 @@ export default function SettingsPage() {
                 <p className="font-medium text-[var(--text)]">Enable voice responses</p>
                 <p className="text-[var(--text-muted)]">Allow MyClndr to read schedules out loud (TTS). {isSpeechSupported() ? '' : 'Not supported in this browser.'}</p>
               </div>
-              <input type="checkbox" checked={local.voice.enabled} onChange={(e) => setLocal((s) => ({ ...s, voice: { ...s.voice, enabled: e.target.checked } }))} />
+              <input type="checkbox" checked={local.voice.enabled} onChange={(e) => handleVoiceEnabledChange(e.target.checked)} />
             </label>
 
             <label className="flex items-center justify-between gap-4 rounded-xl bg-[var(--bg)] px-4 py-3 text-sm">

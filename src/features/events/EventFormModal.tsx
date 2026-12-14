@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { Category, EventDraft, EventItem } from '@/types'
+import type { Category, EventDraft, EventItem, RecurrenceRule } from '@/types'
 import { fromLocalInputValue, getTimeZone, makeDefaultEventTimes, toLocalInputValue } from '@/lib/date/utils'
 
 interface Props {
@@ -11,7 +11,7 @@ interface Props {
   defaultDurationMinutes: number
   defaultReminderMinutes: number
   onClose: () => void
-  onSave: (draft: EventDraft) => Promise<void>
+  onSave: (draft: EventDraft) => Promise<boolean | void>
   onDelete?: () => Promise<void>
 }
 
@@ -27,6 +27,7 @@ function toDraft(initial: EventItem | null | undefined, initialStart: string | u
       categoryId: initial.categoryId ?? defaultCategoryId,
       reminderMinutes: initial.reminderMinutes.length ? initial.reminderMinutes : [defaultReminderMinutes],
       status: initial.status,
+      recurrenceRule: (initial.recurrenceRule ?? 'none') as RecurrenceRule,
     }
   }
   const defaults = initialStart && initialEnd
@@ -42,6 +43,7 @@ function toDraft(initial: EventItem | null | undefined, initialStart: string | u
     categoryId: defaultCategoryId,
     reminderMinutes: [defaultReminderMinutes],
     status: 'scheduled',
+    recurrenceRule: 'none',
   }
 }
 
@@ -89,7 +91,11 @@ export default function EventFormModal({
     if (new Date(endIso) <= new Date(startIso)) { setError('End time must be after start time.'); return }
     setSaving(true)
     try {
-      await onSave({ ...draft, start: startIso, end: endIso })
+      const result = await onSave({ ...draft, start: startIso, end: endIso })
+      if (result === false) {
+        setSaving(false)
+        return
+      }
       onClose()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save event.')
@@ -155,6 +161,32 @@ export default function EventFormModal({
                 ))}
               </select>
             </div>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-sm font-medium text-[var(--text)]" htmlFor="event-repeat">Repeat</label>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {([
+                { value: 'none', label: 'No repeat' },
+                { value: 'daily', label: 'Daily' },
+                { value: 'weekly', label: 'Weekly' },
+                { value: 'monthly', label: 'Monthly' },
+              ] as const).map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => update('recurrenceRule', opt.value)}
+                  className={`rounded-xl border px-3 py-2.5 text-sm transition-colors ${
+                    draft.recurrenceRule === opt.value
+                      ? 'border-[var(--accent-blue)] bg-[var(--accent-blue-soft)] text-[var(--accent-blue-strong)]'
+                      : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)] hover:bg-[var(--bg-muted)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <p className="mt-2 text-xs text-[var(--text-muted)]">Repeating events show up automatically on future days.</p>
           </div>
 
           <div>

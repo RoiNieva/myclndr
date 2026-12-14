@@ -8,6 +8,7 @@ import EventFormModal from '@/features/events/EventFormModal'
 import ReminderCenter from '@/features/reminders/ReminderCenter'
 import { getDefaultSettings, makeDefaultEventTimes } from '@/lib/date/utils'
 import { speak } from '@/lib/voice/tts'
+import { findConflicts } from '@/lib/date/conflicts'
 import type { EventDraft, EventItem } from '@/types'
 
 const navItems = [
@@ -82,21 +83,30 @@ export default function App() {
     setModalOpen(true)
   }
 
-  async function handleSave(draft: EventDraft) {
+  async function handleSave(draft: EventDraft): Promise<boolean | void> {
+    const conflicts = findConflicts(draft, events, editing?.id)
+    if (conflicts.length > 0) {
+      const names = conflicts.slice(0, 2).map((c) => c.title).join(', ')
+      const msg = conflicts.length === 1
+        ? `Warning: this schedule conflicts with ${names}.`
+        : `Warning: this schedule conflicts with ${names}${conflicts.length > 2 ? ' and others' : ''}.`
+      if (settings.voice.enabled) speak(msg, settings.voice)
+      const ok = window.confirm(`${msg}
+
+Do you still want to save it?`)
+      if (!ok) return false
+    }
+
     if (editing) {
       await updateEvent(editing.id, draft)
-      speak(`Appointment updated: ${draft.title || 'Untitled event'}.`, settings.voice)
     } else {
       await createEvent(draft)
-      speak(`Appointment saved: ${draft.title || 'Untitled event'}.`, settings.voice)
     }
   }
 
   async function handleDelete() {
     if (editing) {
-      const title = editing.title
       await deleteEvent(editing.id)
-      speak(`Appointment deleted: ${title}.`, settings.voice)
     }
   }
 

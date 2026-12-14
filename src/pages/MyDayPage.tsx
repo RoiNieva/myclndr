@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
-import { isSameDay, parseISO } from 'date-fns'
 import { useAppContext } from '@/app/AppContext'
 import { formatDayHeading, formatDisplayTime } from '@/lib/date/utils'
+import { expandEventsForDay } from '@/lib/date/recurrence'
 import { buildDaySummary, isSpeechSupported, speak, stopSpeaking } from '@/lib/voice/tts'
 
 export default function MyDayPage() {
@@ -24,17 +24,31 @@ export default function MyDayPage() {
   }
 
   const todaysEvents = useMemo(() => {
-    return events
-      .filter((e) => isSameDay(parseISO(e.start), today) && e.status !== 'cancelled')
-      .sort((a, b) => a.start.localeCompare(b.start))
+    return expandEventsForDay(events, today).filter((o) => o.event.status !== 'cancelled')
   }, [events, today])
 
   const upcoming = useMemo(() => {
-    const now = new Date().toISOString()
-    return events
-      .filter((e) => e.start >= now && e.status === 'scheduled')
-      .sort((a, b) => a.start.localeCompare(b.start))
-      .slice(0, 5)
+    const now = new Date()
+    const end = new Date(now)
+    end.setDate(end.getDate() + 14)
+    // Simple: show next occurrences from today + next 14 days
+    const days: Date[] = []
+    for (let d = new Date(now.getFullYear(), now.getMonth(), now.getDate()); d <= end; d.setDate(d.getDate() + 1)) {
+      days.push(new Date(d))
+    }
+    const occs = days.flatMap((d) => expandEventsForDay(events, d))
+      .filter((o) => o.event.status === 'scheduled' && new Date(o.occurrenceStart) >= now)
+      .sort((a, b) => a.occurrenceStart.localeCompare(b.occurrenceStart))
+    const seen = new Set<string>()
+    const unique: typeof occs = []
+    for (const o of occs) {
+      const key = `${o.event.id}-${o.occurrenceStart}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      unique.push(o)
+      if (unique.length >= 5) break
+    }
+    return unique
   }, [events])
 
   const catName = (id?: string | null) => categories.find((c) => c.id === id)?.name ?? 'Personal'
@@ -99,25 +113,28 @@ export default function MyDayPage() {
             </div>
           ) : (
             <ul className="mt-5 space-y-3">
-              {todaysEvents.map((event) => (
-                <li key={event.id}>
+              {todaysEvents.map((o) => (
+                <li key={`${o.event.id}-${o.occurrenceStart}`}>
                   <button
                     type="button"
-                    onClick={() => openEditEvent(event)}
+                    onClick={() => openEditEvent(o.event)}
                     className="flex w-full items-start gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-4 py-3 text-left hover:bg-[var(--bg-muted)]"
                   >
-                    <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: catColor(event.categoryId) }} />
+                    <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: catColor(o.event.categoryId) }} />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <p className="font-medium text-[var(--text)]">{event.title}</p>
-                        <span className="text-xs text-[var(--text-muted)]">{catName(event.categoryId)}</span>
-                        {event.status !== 'scheduled' && (
-                          <span className="rounded-full bg-[var(--bg-muted)] px-2 py-0.5 text-[11px] text-[var(--text-muted)]">{event.status}</span>
+                        <p className="font-medium text-[var(--text)]">{o.event.title}</p>
+                        <span className="text-xs text-[var(--text-muted)]">{catName(o.event.categoryId)}</span>
+                        {o.event.recurrenceRule && o.event.recurrenceRule !== 'none' && (
+                          <span className="rounded-full bg-[var(--accent-blue-soft)] px-2 py-0.5 text-[11px] text-[var(--accent-blue-strong)]">Repeats</span>
+                        )}
+                        {o.event.status !== 'scheduled' && (
+                          <span className="rounded-full bg-[var(--bg-muted)] px-2 py-0.5 text-[11px] text-[var(--text-muted)]">{o.event.status}</span>
                         )}
                       </div>
                       <p className="mt-1 text-sm text-[var(--text-muted)]">
-                        {event.allDay ? 'All day' : `${formatDisplayTime(event.start, settings.timeFormat)} – ${formatDisplayTime(event.end, settings.timeFormat)}`}
-                        {event.location ? ` · ${event.location}` : ''}
+                        {o.event.allDay ? 'All day' : `${formatDisplayTime(o.occurrenceStart, settings.timeFormat)} – ${formatDisplayTime(o.occurrenceEnd, settings.timeFormat)}`}
+                        {o.event.location ? ` · ${o.event.location}` : ''}
                       </p>
                     </div>
                   </button>
@@ -149,12 +166,12 @@ export default function MyDayPage() {
             <p className="mt-2 text-sm text-[var(--text-muted)]">Nothing scheduled yet.</p>
           ) : (
             <ul className="mt-3 space-y-2">
-              {upcoming.map((event) => (
-                <li key={event.id}>
-                  <button type="button" onClick={() => openEditEvent(event)} className="w-full rounded-lg px-2 py-2 text-left hover:bg-[var(--bg-muted)]">
-                    <p className="truncate text-sm font-medium text-[var(--text)]">{event.title}</p>
+              {upcoming.map((o) => (
+                <li key={`${o.event.id}-${o.occurrenceStart}`}>
+                  <button type="button" onClick={() => openEditEvent(o.event)} className="w-full rounded-lg px-2 py-2 text-left hover:bg-[var(--bg-muted)]">
+                    <p className="truncate text-sm font-medium text-[var(--text)]">{o.event.title}</p>
                     <p className="text-xs text-[var(--text-muted)]">
-                      {new Date(event.start).toLocaleDateString([], { month: 'short', day: 'numeric' })} · {formatDisplayTime(event.start, settings.timeFormat)}
+                      {new Date(o.occurrenceStart).toLocaleDateString([], { month: 'short', day: 'numeric' })} · {formatDisplayTime(o.occurrenceStart, settings.timeFormat)}
                     </p>
                   </button>
                 </li>

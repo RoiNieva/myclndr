@@ -25,7 +25,7 @@ export async function createEvent(draft: EventDraft): Promise<EventItem> {
     color: null,
     reminderMinutes: [...draft.reminderMinutes].sort((a, b) => a - b),
     status: draft.status,
-    recurrenceRule: null,
+    recurrenceRule: draft.recurrenceRule ?? 'none',
     seriesId: null,
     createdAt: now,
     updatedAt: now,
@@ -49,6 +49,7 @@ export async function updateEvent(id: string, draft: EventDraft): Promise<EventI
     categoryId: draft.categoryId || null,
     reminderMinutes: [...draft.reminderMinutes].sort((a, b) => a - b),
     status: draft.status,
+    recurrenceRule: draft.recurrenceRule ?? 'none',
     updatedAt: nowIso(),
   }
   await db.events.put(updated)
@@ -67,7 +68,9 @@ async function syncRemindersForEvent(event: EventItem) {
   await db.transaction('rw', db.reminders, async () => {
     await db.reminders.where('eventId').equals(event.id).delete()
     if (event.status !== 'scheduled' || event.reminderMinutes.length === 0) return
-    const startMs = new Date(event.start).getTime()
+    const nextStart = getNextOccurrenceStart(event, new Date())
+    if (!nextStart) return
+    const startMs = nextStart.getTime()
     const now = nowIso()
     const reminders = event.reminderMinutes.map((minutesBefore) => {
       const triggerAt = new Date(startMs - minutesBefore * 60_000).toISOString()
@@ -86,4 +89,34 @@ async function syncRemindersForEvent(event: EventItem) {
     })
     await db.reminders.bulkAdd(reminders)
   })
+}
+
+function getNextOccurrenceStart(event: EventItem, from: Date): Date | null {
+  const base = new Date(event.start)
+  if (Number.isNaN(base.getTime())) return null
+  if (!event.recurrenceRule || event.recurrenceRule === 'none') {
+    return base
+  }
+  const limit = 3660 // ~10 years of daily occurrences max safeguard
+  let cursor = new Date(base)
+  for (let i = 0; i < limit; i++) {
+    if (cursor.getTime() >= from.getTime() - 60_000) return cursor
+    cursor = advanceRecurrence(cursor, event.recurrenceRule)
+  }
+  return null
+}
+
+function advanceRecurrence(date: Date, rule: EventItem['recurrenceRule']): Date {
+  const next = new Date(date)
+  if (rule === 'daily') next.setDate(next.getDate() + 1)
+  else if (rule === 'weekly') next.setDate(next.getDate() + 7)
+  else if (rule === 'monthly') {
+    const day = next.getDate()
+    const months = next.getMonth()
+    next.setDate(1)
+    next.setMonth(months + 1)
+    const lastDay = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate()
+    next.setDate(Math.min(day, lastDay))
+  }
+  return next
 }
