@@ -92,13 +92,13 @@ export default function MyDayPage() {
         </div>
       </div>
 
-      {voiceMessage && <p className="rounded-xl bg-[var(--bg-muted)] px-4 py-2 text-sm text-[var(--text-muted)]">{voiceMessage}</p>}
+      {voiceMessage && <p className="rounded-xl border border-[color-mix(in_srgb,var(--accent-blue)_25%,white)] bg-[var(--accent-blue-soft)] px-4 py-3 text-sm text-[var(--accent-blue-strong)] shadow-[var(--shadow)]">{voiceMessage}</p>}
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-5 shadow-[var(--shadow)] lg:col-span-2">
+        <section className="card-surface rounded-2xl border border-[var(--border)] bg-white/90 p-5 shadow-[var(--shadow)] lg:col-span-2">
           <div className="flex items-center justify-between gap-4">
             <h3 className="text-base font-semibold text-[var(--text)]">Today’s schedule</h3>
-            <span className="rounded-full bg-[var(--bg-muted)] px-3 py-1 text-xs text-[var(--text-muted)]">
+            <span className="rounded-full bg-[var(--accent-blue-soft)] px-3 py-1 text-xs font-medium text-[var(--accent-blue-strong)] border border-[color-mix(in_srgb,var(--accent-blue)_20%,white)]">
               {todaysEvents.length} {todaysEvents.length === 1 ? 'item' : 'items'}
             </span>
           </div>
@@ -118,7 +118,7 @@ export default function MyDayPage() {
                   <button
                     type="button"
                     onClick={() => openEditEvent(o.event)}
-                    className="flex w-full items-start gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-4 py-3 text-left hover:bg-[var(--bg-muted)]"
+                    className="card-surface flex w-full items-start gap-3 rounded-xl border border-[var(--border)] bg-[linear-gradient(180deg,#ffffff_0%,#f8fbfd_100%)] px-4 py-3 text-left hover:border-[color-mix(in_srgb,var(--accent-blue)_35%,white)] hover:bg-[var(--accent-blue-soft)]/40"
                   >
                     <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: catColor(o.event.categoryId) }} />
                     <div className="min-w-0 flex-1">
@@ -144,18 +144,18 @@ export default function MyDayPage() {
           )}
         </section>
 
-        <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-5 shadow-[var(--shadow)]">
+        <section className="card-surface rounded-2xl border border-[var(--border)] bg-white/90 p-5 shadow-[var(--shadow)]">
           <h3 className="text-base font-semibold text-[var(--text)]">At a glance</h3>
           <ul className="mt-4 space-y-3 text-sm">
-            <li className="flex items-center justify-between rounded-xl bg-[var(--bg)] px-3 py-3">
+            <li className="flex items-center justify-between rounded-xl bg-[var(--accent-blue-soft)]/60 px-3 py-3 border border-[color-mix(in_srgb,var(--accent-blue)_14%,white)]">
               <span className="text-[var(--text-muted)]">Appointments today</span>
-              <span className="font-semibold text-[var(--text)]">{todaysEvents.length}</span>
+              <span className="font-semibold text-[var(--accent-blue-strong)]">{todaysEvents.length}</span>
             </li>
-            <li className="flex items-center justify-between rounded-xl bg-[var(--bg)] px-3 py-3">
+            <li className="flex items-center justify-between rounded-xl bg-[var(--bg)] px-3 py-3 border border-[var(--border)]">
               <span className="text-[var(--text-muted)]">Upcoming total</span>
               <span className="font-semibold text-[var(--text)]">{events.filter((e) => e.status === 'scheduled').length}</span>
             </li>
-            <li className="flex items-center justify-between rounded-xl bg-[var(--bg)] px-3 py-3">
+            <li className="flex items-center justify-between rounded-xl bg-[var(--bg)] px-3 py-3 border border-[var(--border)]">
               <span className="text-[var(--text-muted)]">Voice</span>
               <span className="font-semibold text-[var(--accent-strong)]">{settings.voice.enabled ? 'On' : 'Off'}</span>
             </li>
@@ -168,7 +168,7 @@ export default function MyDayPage() {
             <ul className="mt-3 space-y-2">
               {upcoming.map((o) => (
                 <li key={`${o.event.id}-${o.occurrenceStart}`}>
-                  <button type="button" onClick={() => openEditEvent(o.event)} className="w-full rounded-lg px-2 py-2 text-left hover:bg-[var(--bg-muted)]">
+                  <button type="button" onClick={() => openEditEvent(o.event)} className="w-full rounded-lg px-2 py-2 text-left hover:bg-[var(--accent-blue-soft)]/60">
                     <p className="truncate text-sm font-medium text-[var(--text)]">{o.event.title}</p>
                     <p className="text-xs text-[var(--text-muted)]">
                       {new Date(o.occurrenceStart).toLocaleDateString([], { month: 'short', day: 'numeric' })} · {formatDisplayTime(o.occurrenceStart, settings.timeFormat)}

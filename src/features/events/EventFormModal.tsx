@@ -117,15 +117,15 @@ export default function EventFormModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/20 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" role="dialog" aria-modal="true">
-      <div className="max-h-[92vh] w-full overflow-auto rounded-t-3xl border border-[var(--border)] bg-[var(--bg-elevated)] p-5 shadow-[var(--shadow)] sm:max-w-2xl sm:rounded-3xl">
-        <div className="flex items-start justify-between gap-4">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[rgba(47,42,40,0.22)] p-0 backdrop-blur-[3px] sm:items-center sm:p-4" role="dialog" aria-modal="true">
+      <div className="soft-appear max-h-[92vh] w-full overflow-auto rounded-t-3xl border border-[color-mix(in_srgb,var(--accent-blue)_18%,white)] bg-[linear-gradient(180deg,#ffffff_0%,#f8fbfd_100%)] p-5 shadow-[var(--shadow-hover)] sm:max-w-2xl sm:rounded-3xl">
+        <div className="flex items-start justify-between gap-4 rounded-2xl bg-[linear-gradient(135deg,#eef7fc_0%,#ffffff_100%)] p-4 border border-[color-mix(in_srgb,var(--accent-blue)_14%,white)]">
           <div>
-            <p className="text-xs font-semibold tracking-[0.16em] text-[var(--accent-strong)] uppercase">{initial ? 'Edit event' : 'New event'}</p>
-            <h3 className="mt-1 text-xl font-semibold text-[var(--text)]">{initial ? 'Update your plan' : 'Add to your calendar'}</h3>
+            <span className="pill-label">{initial ? 'Edit event' : 'New event'}</span>
+            <h3 className="mt-2 text-xl font-semibold text-[var(--text)]">{initial ? 'Update your plan' : 'Add to your calendar'}</h3>
             <p className="mt-1 text-sm text-[var(--text-muted)]">Time zone: {getTimeZone()}</p>
           </div>
-          <button type="button" onClick={onClose} className="rounded-lg px-2 py-1 text-sm text-[var(--text-muted)] hover:bg-[var(--bg-muted)]">Close</button>
+          <button type="button" onClick={onClose} className="rounded-lg px-2 py-1 text-sm text-[var(--text-muted)] hover:bg-white hover:text-[var(--text)]">Close</button>
         </div>
 
         <form className="mt-5 space-y-4" onSubmit={handleSubmit}>
@@ -176,13 +176,14 @@ export default function EventFormModal({
                   key={opt.value}
                   type="button"
                   onClick={() => update('recurrenceRule', opt.value)}
-                  className={`rounded-xl border px-3 py-2.5 text-sm transition-colors ${
+                  className={`rounded-xl border px-3 py-2.5 text-sm font-medium transition-all ${
                     draft.recurrenceRule === opt.value
-                      ? 'border-[var(--accent-blue)] bg-[var(--accent-blue-soft)] text-[var(--accent-blue-strong)]'
-                      : 'border-[var(--border)] bg-[var(--bg)] text-[var(--text-muted)] hover:bg-[var(--bg-muted)]'
+                      ? 'border-[var(--accent-blue)] bg-[var(--accent-blue)] text-white shadow-[var(--shadow)] scale-[1.01]'
+                      : 'border-[var(--border)] bg-white text-[var(--text-muted)] hover:border-[color-mix(in_srgb,var(--accent-blue)_35%,white)] hover:bg-[var(--accent-blue-soft)] hover:text-[var(--accent-blue-strong)]'
                   }`}
+                  aria-pressed={draft.recurrenceRule === opt.value}
                 >
-                  {opt.label}
+                  <span className="inline-flex items-center gap-1.5">{draft.recurrenceRule === opt.value ? <span aria-hidden="true">●</span> : <span aria-hidden="true" className="opacity-30">○</span>}{opt.label}</span>
                 </button>
               ))}
             </div>
@@ -223,8 +224,8 @@ export default function EventFormModal({
               )}
             </div>
             <div className="flex items-center gap-2">
-              <button type="button" onClick={onClose} className="rounded-xl px-4 py-2.5 text-sm text-[var(--text-muted)] hover:bg-[var(--bg-muted)]">Cancel</button>
-              <button type="submit" disabled={saving} className="rounded-xl bg-[var(--accent-strong)] px-4 py-2.5 text-sm font-medium text-white hover:opacity-95 disabled:opacity-60">
+              <button type="button" onClick={onClose} className="rounded-xl border border-[var(--border)] bg-white px-4 py-2.5 text-sm text-[var(--text-muted)] hover:bg-[var(--bg-muted)]">Cancel</button>
+              <button type="submit" disabled={saving} className="rounded-xl bg-[linear-gradient(135deg,var(--accent-strong)_0%,#6f8f74_100%)] px-4 py-2.5 text-sm font-medium text-white shadow-[var(--shadow)] hover:shadow-[var(--shadow-hover)] disabled:opacity-60">
                 {saving ? 'Saving...' : initial ? 'Save changes' : 'Save event'}
               </button>
             </div>

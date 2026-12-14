@@ -68,14 +68,14 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="text-sm font-medium text-[var(--accent-strong)]">Settings</p>
-        <h2 className="mt-1 text-3xl font-semibold tracking-tight text-[var(--text)]">Make it yours</h2>
+      <div className="rounded-3xl border border-[color-mix(in_srgb,var(--accent-blue)_18%,white)] bg-[linear-gradient(135deg,#eef7fc_0%,#ffffff_55%,#f8fbf8_100%)] p-5 shadow-[var(--shadow)]">
+        <span className="pill-label">Settings</span>
+        <h2 className="mt-3 text-3xl font-semibold tracking-tight text-[var(--text)]">Make it yours</h2>
         <p className="mt-2 text-[var(--text-muted)]">Personalization, reminders, and voice settings. Changes are saved on this device.</p>
       </div>
 
       <form onSubmit={handleSave} className="space-y-4">
-        <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-5 shadow-[var(--shadow)]">
+        <section className="card-surface rounded-2xl border border-[var(--border)] bg-white/90 p-5 shadow-[var(--shadow)]">
           <h3 className="text-base font-semibold text-[var(--text)]">Personalization</h3>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <label className="block text-sm">
@@ -117,10 +117,10 @@ export default function SettingsPage() {
           </div>
         </section>
 
-        <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-5 shadow-[var(--shadow)]">
+        <section className="card-surface rounded-2xl border border-[var(--border)] bg-white/90 p-5 shadow-[var(--shadow)]">
           <h3 className="text-base font-semibold text-[var(--text)]">Reminders &amp; notifications</h3>
           <div className="mt-4 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-[var(--bg)] px-4 py-3 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-[var(--accent-blue-soft)]/60 border border-[color-mix(in_srgb,var(--accent-blue)_16%,white)] px-4 py-3 text-sm">
               <div>
                 <p className="font-medium text-[var(--text)]">Browser notifications</p>
                 <p className="text-[var(--text-muted)]">
@@ -129,12 +129,12 @@ export default function SettingsPage() {
                 </p>
                 <p className="mt-1 text-xs text-[var(--text-muted)]">MVP note: reminders trigger while the app is open. Background delivery is planned for a later phase. For best results, install MyClndr as an app (PWA).</p>
               </div>
-              <button type="button" onClick={handleEnableNotifications} className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2 text-sm hover:bg-[var(--bg-muted)]">
+              <button type="button" onClick={handleEnableNotifications} className="rounded-xl border border-[color-mix(in_srgb,var(--accent-blue)_30%,white)] bg-white px-3 py-2 text-sm font-medium text-[var(--accent-blue-strong)] shadow-[var(--shadow)] hover:bg-[var(--accent-blue-soft)]">
                 {notifPermission === 'granted' ? 'Permission granted' : 'Enable'}
               </button>
             </div>
 
-            <label className="flex items-center justify-between gap-4 rounded-xl bg-[var(--bg)] px-4 py-3 text-sm">
+            <label className="flex items-center justify-between gap-4 rounded-xl bg-[var(--bg)] px-4 py-3 text-sm border border-[var(--border)] hover:border-[color-mix(in_srgb,var(--accent-blue)_25%,white)] hover:bg-[var(--accent-blue-soft)]/20 transition-colors">
               <div>
                 <p className="font-medium text-[var(--text)]">Use notifications for reminders</p>
                 <p className="text-[var(--text-muted)]">Show a browser notification when a reminder is due (requires permission).</p>
@@ -144,10 +144,10 @@ export default function SettingsPage() {
           </div>
         </section>
 
-        <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-5 shadow-[var(--shadow)]">
+        <section className="card-surface rounded-2xl border border-[var(--border)] bg-white/90 p-5 shadow-[var(--shadow)]">
           <h3 className="text-base font-semibold text-[var(--text)]">Voice (text-to-speech)</h3>
           <div className="mt-4 space-y-4">
-            <label className="flex items-center justify-between gap-4 rounded-xl bg-[var(--bg)] px-4 py-3 text-sm">
+            <label className="flex items-center justify-between gap-4 rounded-xl bg-[var(--bg)] px-4 py-3 text-sm border border-[var(--border)] hover:border-[color-mix(in_srgb,var(--accent-blue)_25%,white)] hover:bg-[var(--accent-blue-soft)]/20 transition-colors">
               <div>
                 <p className="font-medium text-[var(--text)]">Enable voice responses</p>
                 <p className="text-[var(--text-muted)]">Allow MyClndr to read schedules out loud (TTS). {isSpeechSupported() ? '' : 'Not supported in this browser.'}</p>
@@ -155,7 +155,7 @@ export default function SettingsPage() {
               <input type="checkbox" checked={local.voice.enabled} onChange={(e) => handleVoiceEnabledChange(e.target.checked)} />
             </label>
 
-            <label className="flex items-center justify-between gap-4 rounded-xl bg-[var(--bg)] px-4 py-3 text-sm">
+            <label className="flex items-center justify-between gap-4 rounded-xl bg-[var(--bg)] px-4 py-3 text-sm border border-[var(--border)] hover:border-[color-mix(in_srgb,var(--accent-blue)_25%,white)] hover:bg-[var(--accent-blue-soft)]/20 transition-colors">
               <div>
                 <p className="font-medium text-[var(--text)]">Speak reminders automatically</p>
                 <p className="text-[var(--text-muted)]">When a reminder fires while the app is open, read it aloud.</p>
@@ -192,13 +192,13 @@ export default function SettingsPage() {
             </div>
 
             <div className="flex items-center gap-2">
-              <button type="button" onClick={handleTestVoice} className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-2 text-sm hover:bg-[var(--bg-muted)]">Test voice</button>
-              <button type="button" onClick={() => stopSpeaking()} className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-2 text-sm text-[var(--text-muted)] hover:bg-[var(--bg-muted)]">Stop</button>
+              <button type="button" onClick={handleTestVoice} className="rounded-xl border border-[color-mix(in_srgb,var(--accent-blue)_30%,white)] bg-[var(--accent-blue-soft)] px-4 py-2 text-sm font-medium text-[var(--accent-blue-strong)] shadow-[var(--shadow)] hover:bg-[var(--accent-blue-mid)]">Test voice</button>
+              <button type="button" onClick={() => stopSpeaking()} className="rounded-xl border border-[var(--border)] bg-white px-4 py-2 text-sm text-[var(--text-muted)] hover:bg-[var(--bg-muted)]">Stop</button>
             </div>
           </div>
         </section>
 
-        <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-5 shadow-[var(--shadow)]">
+        <section className="card-surface rounded-2xl border border-[var(--border)] bg-white/90 p-5 shadow-[var(--shadow)]">
           <h3 className="text-base font-semibold text-[var(--text)]">Security baseline (NIST PQC-first)</h3>
           <p className="mt-2 text-sm leading-6 text-[var(--text-muted)]">
             MyClndr uses a <strong>NIST PQC-first</strong> policy: NIST-approved PQC only (FIPS 203 ML-KEM, FIPS 204 ML-DSA, FIPS 205 SLH-DSA)
@@ -208,7 +208,7 @@ export default function SettingsPage() {
         </section>
 
         <div className="flex items-center gap-3">
-          <button type="submit" disabled={saving} className="rounded-xl bg-[var(--accent-strong)] px-5 py-2.5 text-sm font-medium text-white hover:opacity-95 disabled:opacity-60">
+          <button type="submit" disabled={saving} className="rounded-xl bg-[linear-gradient(135deg,var(--accent-strong)_0%,#6f8f74_100%)] px-5 py-2.5 text-sm font-medium text-white shadow-[var(--shadow)] hover:shadow-[var(--shadow-hover)] disabled:opacity-60">
             {saving ? 'Saving...' : 'Save settings'}
           </button>
           {saved && <span className="text-sm text-[var(--accent-strong)]">Saved.</span>}

@@ -132,35 +132,40 @@ Do you still want to save it?`)
 
   return (
     <AppContext.Provider value={contextValue}>
-      <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
+      <div className="min-h-screen text-[var(--text)]">
         <div className="mx-auto flex min-h-screen max-w-[1600px]">
-          <aside className="hidden w-64 shrink-0 border-r border-[var(--border)] bg-[var(--bg-elevated)] px-5 py-6 md:flex md:flex-col">
-            <div className="mb-8">
-              <p className="text-xs font-semibold tracking-[0.2em] text-[var(--accent-strong)] uppercase">Personal planner</p>
-              <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[var(--text)]">MyClndr</h1>
-              <p className="mt-2 text-sm text-[var(--text-muted)]">A calm space for your day.</p>
+          <aside className="hidden w-72 shrink-0 border-r border-[var(--border)] bg-[linear-gradient(180deg,#ffffff_0%,#f3f9fc_100%)] px-5 py-6 md:flex md:flex-col">
+            <div className="mb-8 rounded-2xl border border-[color-mix(in_srgb,var(--accent-blue)_20%,white)] bg-white/80 p-4 shadow-[var(--shadow)]">
+              <span className="pill-label">Personal planner</span>
+              <h1 className="mt-3 text-2xl font-semibold tracking-tight text-[var(--text)]">MyClndr</h1>
+              <p className="mt-2 text-sm text-[var(--text-muted)]">A calm space for your day, with a gentle touch of blue.</p>
             </div>
 
-            <nav className="flex flex-col gap-1" aria-label="Main navigation">
+            <nav className="flex flex-col gap-1.5" aria-label="Main navigation">
               {navItems.map((item) => (
                 <NavLink
                   key={item.to}
                   to={item.to}
                   end={item.to === '/'}
                   className={({ isActive }) =>
-                    `rounded-xl px-3 py-2.5 text-sm transition-colors ${
+                    `nav-link rounded-xl px-3 py-2.5 text-sm ${
                       isActive
-                        ? 'bg-[var(--bg-muted)] font-medium text-[var(--text)]'
-                        : 'text-[var(--text-muted)] hover:bg-[var(--bg-muted)] hover:text-[var(--text)]'
+                        ? 'bg-[var(--accent-blue-soft)] font-semibold text-[var(--accent-blue-strong)] shadow-[inset_0_0_0_1px_rgba(126,182,218,0.35)]'
+                        : 'text-[var(--text-muted)] hover:bg-white hover:text-[var(--text)] hover:shadow-[var(--shadow)]'
                     }`
                   }
                 >
-                  {item.label}
+                  {({ isActive }) => (
+                    <span data-active={isActive} className="flex items-center gap-2">
+                      <span className={`h-1.5 w-1.5 rounded-full ${isActive ? 'bg-[var(--accent-blue)]' : 'bg-transparent'}`} />
+                      {item.label}
+                    </span>
+                  )}
                 </NavLink>
               ))}
             </nav>
 
-            <div className="mt-auto rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-4">
+            <div className="mt-auto rounded-2xl border border-[color-mix(in_srgb,var(--accent-blue)_18%,white)] bg-[linear-gradient(135deg,#f4faff_0%,#ffffff_100%)] p-4 shadow-[var(--shadow)]">
               <p className="text-sm font-medium text-[var(--text)]">Local-first</p>
               <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">
                 Your plans stay on this device. Sync and stronger key management come in a later phase.
@@ -169,18 +174,21 @@ Do you still want to save it?`)
           </aside>
 
           <div className="flex min-w-0 flex-1 flex-col">
-            <header className="sticky top-0 z-10 border-b border-[var(--border)] bg-[color-mix(in_srgb,var(--bg)_90%,white)] px-4 py-4 backdrop-blur md:px-8">
+            <header className="sticky top-0 z-10 border-b border-[var(--border)] bg-[linear-gradient(90deg,rgba(236,246,252,0.92)_0%,rgba(250,252,252,0.92)_55%,rgba(255,255,255,0.92)_100%)] px-4 py-4 backdrop-blur md:px-8">
               <div className="flex items-center justify-between gap-4">
                 <div>
-                  <p className="text-xs font-semibold tracking-[0.18em] text-[var(--accent-strong)] uppercase md:hidden">MyClndr</p>
-                  <p className="text-sm text-[var(--text-muted)]">{pageTitle === 'My Day' ? 'Plan with clarity, one day at a time.' : pageTitle}</p>
+                  <p className="text-xs font-semibold tracking-[0.18em] text-[var(--accent-blue-strong)] uppercase md:hidden">MyClndr</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="pill-label hidden sm:inline-flex">{pageTitle}</span>
+                    <p className="text-sm text-[var(--text-muted)]">{pageTitle === 'My Day' ? 'Plan with clarity, one day at a time.' : 'Stay organized with a calm, clear view.'}</p>
+                  </div>
                 </div>
                 <div className="flex items-center gap-2">
                   {!isStandalone && installPrompt && (
                     <button
                       type="button"
                       onClick={handleInstall}
-                      className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2.5 text-sm font-medium text-[var(--text)] hover:bg-[var(--bg-muted)]"
+                      className="rounded-xl border border-[color-mix(in_srgb,var(--accent-blue)_30%,white)] bg-white px-3 py-2.5 text-sm font-medium text-[var(--accent-blue-strong)] shadow-[var(--shadow)] hover:bg-[var(--accent-blue-soft)]"
                     >
                       Install
                     </button>
@@ -188,7 +196,7 @@ Do you still want to save it?`)
                   <button
                     type="button"
                     onClick={() => openNewEvent()}
-                    className="rounded-xl bg-[var(--accent-strong)] px-4 py-2.5 text-sm font-medium text-white shadow-[var(--shadow)] transition-opacity hover:opacity-95"
+                    className="rounded-xl bg-[linear-gradient(135deg,var(--accent-strong)_0%,#6f8f74_100%)] px-4 py-2.5 text-sm font-medium text-white shadow-[var(--shadow)] hover:shadow-[var(--shadow-hover)]"
                   >
                     + Add
                   </button>
@@ -202,10 +210,10 @@ Do you still want to save it?`)
                     to={item.to}
                     end={item.to === '/'}
                     className={({ isActive }) =>
-                      `whitespace-nowrap rounded-full px-3 py-1.5 text-sm ${
+                      `whitespace-nowrap rounded-full px-3 py-1.5 text-sm shadow-[var(--shadow)] ${
                         isActive
-                          ? 'bg-[var(--accent-strong)] text-white'
-                          : 'bg-[var(--bg-elevated)] text-[var(--text-muted)] border border-[var(--border)]'
+                          ? 'bg-[var(--accent-blue)] text-white'
+                          : 'bg-white text-[var(--text-muted)] border border-[var(--border)] hover:bg-[var(--accent-blue-soft)] hover:text-[var(--accent-blue-strong)]'
                       }`
                     }
                   >
@@ -216,7 +224,9 @@ Do you still want to save it?`)
             </header>
 
             <main className="flex-1 px-4 py-6 md:px-8 md:py-8">
-              <Outlet />
+              <div className="soft-appear">
+                <Outlet />
+              </div>
             </main>
           </div>
         </div>

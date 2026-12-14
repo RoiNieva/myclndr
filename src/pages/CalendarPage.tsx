@@ -43,26 +43,26 @@ export default function CalendarPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4 rounded-3xl border border-[color-mix(in_srgb,var(--accent-blue)_18%,white)] bg-[linear-gradient(135deg,#eef7fc_0%,#ffffff_55%,#f8fbf8_100%)] p-5 shadow-[var(--shadow)]">
         <div>
-          <p className="text-sm font-medium text-[var(--accent-strong)]">Calendar</p>
-          <h2 className="mt-1 text-3xl font-semibold tracking-tight text-[var(--text)]">{meta.title}</h2>
+          <span className="pill-label">Calendar</span>
+          <h2 className="mt-3 text-3xl font-semibold tracking-tight text-[var(--text)]">{meta.title}</h2>
           <p className="mt-2 text-[var(--text-muted)]">{meta.subtitle}</p>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={() => move(-1)} className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2 text-sm hover:bg-[var(--bg-muted)]">Prev</button>
-          <button type="button" onClick={() => setCursor(new Date())} className="rounded-xl border border-[var(--accent-blue)] bg-[var(--accent-blue-soft)] px-3 py-2 text-sm font-medium text-[var(--accent-blue-strong)] hover:opacity-90">Today</button>
-          <button type="button" onClick={() => move(1)} className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2 text-sm hover:bg-[var(--bg-muted)]">Next</button>
+          <button type="button" onClick={() => move(-1)} className="rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-sm text-[var(--text-muted)] shadow-[var(--shadow)] hover:bg-[var(--accent-blue-soft)] hover:text-[var(--accent-blue-strong)]">Prev</button>
+          <button type="button" onClick={() => setCursor(new Date())} className="rounded-xl border border-[color-mix(in_srgb,var(--accent-blue)_35%,white)] bg-[var(--accent-blue-soft)] px-3 py-2 text-sm font-semibold text-[var(--accent-blue-strong)] shadow-[var(--shadow)] hover:bg-[var(--accent-blue-mid)]">Today</button>
+          <button type="button" onClick={() => move(1)} className="rounded-xl border border-[var(--border)] bg-white px-3 py-2 text-sm text-[var(--text-muted)] shadow-[var(--shadow)] hover:bg-[var(--accent-blue-soft)] hover:text-[var(--accent-blue-strong)]">Next</button>
         </div>
       </div>
 
-      <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-5 shadow-[var(--shadow)]">
+      <section className="card-surface rounded-2xl border border-[var(--border)] bg-white/90 p-5 shadow-[var(--shadow)]">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
           <div>
-            <p className="text-base font-semibold text-[var(--text)]">{heading}</p>
-            <p className="text-sm text-[var(--text-muted)]">Click a day or event to plan. Repeating events appear automatically.</p>
+            <p className="inline-flex rounded-full bg-[var(--accent-blue-soft)] px-3 py-1 text-base font-semibold text-[var(--accent-blue-strong)]">{heading}</p>
+            <p className="mt-2 text-sm text-[var(--text-muted)]">Click a day or event to plan. Repeating events appear automatically.</p>
           </div>
-          <button type="button" onClick={() => openNewEvent()} className="rounded-xl bg-[var(--accent-strong)] px-4 py-2 text-sm font-medium text-white">+ Add event</button>
+          <button type="button" onClick={() => openNewEvent()} className="rounded-xl bg-[linear-gradient(135deg,var(--accent-strong)_0%,#6f8f74_100%)] px-4 py-2.5 text-sm font-medium text-white shadow-[var(--shadow)] hover:shadow-[var(--shadow-hover)]">+ Add event</button>
         </div>
 
         <div className="mt-5">
@@ -106,16 +106,16 @@ function MonthView({ cursor, events, weekStartsOn, timeFormat, catColor, onOpenN
           const inMonth = sameMonth(day, cursor)
           const isToday = isSameDay(day, new Date())
           return (
-            <div key={day.toISOString()} className={`min-h-[120px] rounded-xl border p-2 ${inMonth ? 'border-[var(--border)] bg-[var(--bg)]' : 'border-transparent bg-[#f6f3ef] opacity-70'} ${isToday ? 'ring-2 ring-[var(--accent-blue)] bg-[var(--accent-blue-soft)]/40' : ''}`}>
+            <div key={day.toISOString()} className={`min-h-[120px] rounded-xl border p-2 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow)] ${inMonth ? 'border-[var(--border)] bg-white/70' : 'border-transparent bg-[#f6f3ef] opacity-70'} ${isToday ? 'ring-2 ring-[var(--accent-blue)] bg-[linear-gradient(180deg,#edf6fc_0%,#f8fcff_100%)] shadow-[var(--shadow)]' : ''}`}>
               <div className="flex items-center justify-between">
-                <button type="button" onClick={() => onOpenNew(day)} className={`text-xs font-medium hover:underline ${isToday ? 'text-[var(--accent-blue-strong)]' : inMonth ? 'text-[var(--text)]' : 'text-[var(--text-muted)]'}`} title="Add event">
+                <button type="button" onClick={() => onOpenNew(day)} className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold transition-all ${isToday ? 'bg-[var(--accent-blue)] text-white shadow-[var(--shadow)]' : inMonth ? 'text-[var(--text)] hover:bg-[var(--accent-blue-soft)] hover:text-[var(--accent-blue-strong)]' : 'text-[var(--text-muted)] hover:bg-white'}`} title="Add event">
                   {format(day, 'd')}
                 </button>
                 {dayEvents.length > 0 && <span className="text-[10px] text-[var(--text-muted)]">{dayEvents.length}</span>}
               </div>
               <div className="mt-2 space-y-1">
                 {dayEvents.slice(0, 3).map((o) => (
-                  <button key={`${o.event.id}-${o.occurrenceStart}`} type="button" onClick={() => onOpenEdit(o.event)} className="block w-full truncate rounded-md px-1.5 py-1 text-left text-[11px] text-white" style={{ backgroundColor: catColor(o.event.categoryId) }} title={o.event.title}>
+                  <button key={`${o.event.id}-${o.occurrenceStart}`} type="button" onClick={() => onOpenEdit(o.event)} className="block w-full truncate rounded-md px-1.5 py-1 text-left text-[11px] text-white shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md hover:brightness-105 active:translate-y-0" style={{ backgroundColor: catColor(o.event.categoryId) }} title={o.event.title}>
                     {!o.event.allDay ? `${formatDisplayTime(o.occurrenceStart, timeFormat)} ` : ''}{o.event.title}
                   </button>
                 ))}
@@ -146,18 +146,18 @@ function WeekView({ cursor, events, weekStartsOn, timeFormat, catColor, onOpenEd
         const dayEvents = expandEventsForDay(events, day).filter((o) => o.event.status !== 'cancelled')
         const isToday = isSameDay(day, new Date())
         return (
-          <div key={day.toISOString()} className={`rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 ${isToday ? 'ring-2 ring-[var(--accent-blue)] bg-[var(--accent-blue-soft)]/30' : ''}`}>
+          <div key={day.toISOString()} className={`rounded-xl border border-[var(--border)] bg-white/80 p-3 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow)] ${isToday ? 'ring-2 ring-[var(--accent-blue)] bg-[linear-gradient(180deg,#edf6fc_0%,#f8fcff_100%)]' : ''}`}>
             <div className="flex items-center justify-between">
               <div>
                 <p className={`text-xs ${isToday ? 'text-[var(--accent-blue-strong)]' : 'text-[var(--text-muted)]'}`}>{format(day, 'EEE')}</p>
                 <p className={`text-sm font-semibold ${isToday ? 'text-[var(--accent-blue-strong)]' : 'text-[var(--text)]'}`}>{format(day, 'MMM d')}</p>
               </div>
-              <button type="button" onClick={() => onOpenNew(day)} className="text-xs text-[var(--accent-strong)] hover:underline">+ Add</button>
+              <button type="button" onClick={() => onOpenNew(day)} className="rounded-md px-2 py-1 text-xs font-medium text-[var(--accent-blue-strong)] hover:bg-[var(--accent-blue-soft)]">+ Add</button>
             </div>
             <div className="mt-3 space-y-2">
               {dayEvents.length === 0 ? <p className="text-xs text-[var(--text-muted)]">No plans</p> :
                 dayEvents.map((o) => (
-                  <button key={`${o.event.id}-${o.occurrenceStart}`} type="button" onClick={() => onOpenEdit(o.event)} className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] px-2 py-2 text-left">
+                  <button key={`${o.event.id}-${o.occurrenceStart}`} type="button" onClick={() => onOpenEdit(o.event)} className="w-full rounded-lg border border-[var(--border)] bg-white px-2 py-2 text-left transition-all hover:-translate-y-0.5 hover:border-[color-mix(in_srgb,var(--accent-blue)_35%,white)] hover:bg-[var(--accent-blue-soft)]/40 hover:shadow-[var(--shadow)]">
                     <div className="flex items-center gap-2">
                       <span className="h-2 w-2 rounded-full" style={{ backgroundColor: catColor(o.event.categoryId) }} />
                       <p className="truncate text-xs font-medium text-[var(--text)]">{o.event.title}</p>
@@ -185,8 +185,8 @@ function DayView({ cursor, events, timeFormat, catColor, onOpenEdit, onOpenNew }
   return (
     <div>
       <div className="mb-4 flex items-center justify-between">
-        <p className="text-sm text-[var(--text-muted)]">{format(cursor, 'EEEE, MMMM d')}</p>
-        <button type="button" onClick={() => onOpenNew(cursor)} className="text-sm text-[var(--accent-strong)] hover:underline">+ Add event</button>
+        <p className="inline-flex rounded-full bg-[var(--accent-blue-soft)] px-3 py-1 text-sm font-medium text-[var(--accent-blue-strong)]">{format(cursor, 'EEEE, MMMM d')}</p>
+        <button type="button" onClick={() => onOpenNew(cursor)} className="rounded-lg px-2 py-1 text-sm font-medium text-[var(--accent-blue-strong)] hover:bg-[var(--accent-blue-soft)]">+ Add event</button>
       </div>
       {dayEvents.length === 0 ? (
         <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--bg)] px-5 py-10 text-center text-sm text-[var(--text-muted)]">No plans for this day.</div>
@@ -194,7 +194,7 @@ function DayView({ cursor, events, timeFormat, catColor, onOpenEdit, onOpenNew }
         <ul className="space-y-3">
           {dayEvents.map((o) => (
             <li key={`${o.event.id}-${o.occurrenceStart}`}>
-              <button type="button" onClick={() => onOpenEdit(o.event)} className="flex w-full items-start gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-4 py-3 text-left hover:bg-[var(--bg-muted)]">
+              <button type="button" onClick={() => onOpenEdit(o.event)} className="card-surface flex w-full items-start gap-3 rounded-xl border border-[var(--border)] bg-[linear-gradient(180deg,#ffffff_0%,#f8fbfd_100%)] px-4 py-3 text-left hover:border-[color-mix(in_srgb,var(--accent-blue)_35%,white)] hover:bg-[var(--accent-blue-soft)]/40">
                 <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: catColor(o.event.categoryId) }} />
                 <div>
                   <p className="font-medium text-[var(--text)]">
@@ -226,7 +226,7 @@ function YearView({ cursor, events, weekStartsOn, onPickMonth }: { cursor: Date;
       {months.map((month) => {
         const days = monthGridDays(month, weekStartsOn)
         return (
-          <button key={month.toISOString()} type="button" onClick={() => onPickMonth(month)} className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3 text-left hover:bg-[var(--bg-muted)]">
+          <button key={month.toISOString()} type="button" onClick={() => onPickMonth(month)} className="card-surface rounded-xl border border-[var(--border)] bg-white/80 p-3 text-left hover:border-[color-mix(in_srgb,var(--accent-blue)_35%,white)] hover:bg-[var(--accent-blue-soft)]/30">
             <p className="mb-2 text-sm font-semibold text-[var(--text)]">{format(month, 'MMMM')}</p>
             <div className="grid grid-cols-7 gap-1 text-[10px] text-[var(--text-muted)]">
               {labels.map((l, i) => <div key={`${month.getMonth()}-${i}`} className="text-center">{l}</div>)}
@@ -237,7 +237,7 @@ function YearView({ cursor, events, weekStartsOn, onPickMonth }: { cursor: Date;
                 return (
                   <div
                     key={day.toISOString()}
-                    className={`rounded py-0.5 text-center ${!inMonth ? 'opacity-30' : ''} ${hasEvents ? 'bg-[var(--accent-blue-soft)] font-semibold text-[var(--accent-blue-strong)]' : ''} ${isToday ? 'ring-1 ring-[var(--accent-blue)]' : ''}`}
+                    className={`rounded py-0.5 text-center transition-colors ${!inMonth ? 'opacity-30' : ''} ${hasEvents ? 'bg-[var(--accent-blue-soft)] font-semibold text-[var(--accent-blue-strong)]' : ''} ${isToday ? 'ring-2 ring-[var(--accent-blue)] bg-[var(--accent-blue-mid)] text-[var(--accent-blue-strong)] font-bold' : ''}`}
                   >
                     {format(day, 'd')}
                   </div>
