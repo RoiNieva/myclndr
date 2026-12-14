@@ -7,14 +7,13 @@ It is being built as a **local-first web app + installable PWA** (free to host o
 
 ## Status
 
-**Milestone 1 (complete):** local-first data model + event CRUD + working calendar views.
+**Milestone 3 (complete):** PWA polish + reminders/voice baseline + deploy-ready app.
 
 - [x] Milestone 0: scaffold + app shell + deploy-ready setup
 - [x] Milestone 1: local-first data model + event CRUD + settings persistence
-- [x] Calendar views wired to real data: My Day / Day / Week / Month / Year
-- [x] Search and settings pages wired to local data
-- [ ] Milestone 2: reminders + notifications + voice (TTS)
-- [ ] Milestone 3: PWA polish + QA + production hardening
+- [x] Milestone 2: reminders + notifications + voice (TTS)
+- [x] Milestone 3: PWA manifest/service worker + install prompt + UX polish
+- [ ] Milestone 4 (optional): QA hardening / accessibility pass / export-import
 - [ ] Phase 5: optional sync/accounts and NIST-PQC-capable service integrations
 
 ## MVP direction

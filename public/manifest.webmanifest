@@ -1,0 +1,19 @@
+{
+  "name": "MyClndr",
+  "short_name": "MyClndr",
+  "description": "A calm personal calendar to plan your day, week, month, and year.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#faf8f5",
+  "theme_color": "#7c8f7a",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

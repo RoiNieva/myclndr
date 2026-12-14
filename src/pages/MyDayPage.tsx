@@ -49,6 +49,7 @@ export default function MyDayPage() {
           <p className="mt-2 max-w-2xl text-[var(--text-muted)]">
             A calm view of what matters today. Add plans, keep track, and stay on time.
           </p>
+          {settings.displayName ? <p className="mt-2 text-sm text-[var(--text-muted)]">Welcome back, {settings.displayName}.</p> : null}
         </div>
         <div className="flex items-center gap-2">
           <button

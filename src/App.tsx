@@ -20,12 +20,41 @@ const navItems = [
   { to: '/settings', label: 'Settings' },
 ]
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>
+}
+
 export default function App() {
   const location = useLocation()
   const [ready, setReady] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<EventItem | null>(null)
   const [draftDefaults, setDraftDefaults] = useState<{ start: string; end: string } | null>(null)
+  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
+  const [isStandalone, setIsStandalone] = useState(false)
+
+  useEffect(() => {
+    const mq = window.matchMedia('(display-mode: standalone)')
+    const update = () => setIsStandalone(mq.matches || (navigator as unknown as { standalone?: boolean }).standalone === true)
+    update()
+    mq.addEventListener?.('change', update)
+    const onBeforeInstall = (e: Event) => { e.preventDefault(); setInstallPrompt(e as BeforeInstallPromptEvent) }
+    const onInstalled = () => { setInstallPrompt(null); setIsStandalone(true) }
+    window.addEventListener('beforeinstallprompt', onBeforeInstall)
+    window.addEventListener('appinstalled', onInstalled)
+    return () => {
+      mq.removeEventListener?.('change', update)
+      window.removeEventListener('beforeinstallprompt', onBeforeInstall)
+      window.removeEventListener('appinstalled', onInstalled)
+    }
+  }, [])
+
+  async function handleInstall() {
+    if (!installPrompt) return
+    await installPrompt.prompt()
+    try { await installPrompt.userChoice } finally { setInstallPrompt(null) }
+  }
 
   useEffect(() => {
     void ensureDbReady().then(() => setReady(true))
@@ -136,13 +165,24 @@ export default function App() {
                   <p className="text-xs font-semibold tracking-[0.18em] text-[var(--accent-strong)] uppercase md:hidden">MyClndr</p>
                   <p className="text-sm text-[var(--text-muted)]">{pageTitle === 'My Day' ? 'Plan with clarity, one day at a time.' : pageTitle}</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => openNewEvent()}
-                  className="rounded-xl bg-[var(--accent-strong)] px-4 py-2.5 text-sm font-medium text-white shadow-[var(--shadow)] transition-opacity hover:opacity-95"
-                >
-                  + Add
-                </button>
+                <div className="flex items-center gap-2">
+                  {!isStandalone && installPrompt && (
+                    <button
+                      type="button"
+                      onClick={handleInstall}
+                      className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2.5 text-sm font-medium text-[var(--text)] hover:bg-[var(--bg-muted)]"
+                    >
+                      Install
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => openNewEvent()}
+                    className="rounded-xl bg-[var(--accent-strong)] px-4 py-2.5 text-sm font-medium text-white shadow-[var(--shadow)] transition-opacity hover:opacity-95"
+                  >
+                    + Add
+                  </button>
+                </div>
               </div>
 
               <nav className="mt-4 flex gap-2 overflow-x-auto md:hidden" aria-label="Main navigation mobile">

@@ -115,7 +115,7 @@ export default function SettingsPage() {
                   Permission: <span className="font-medium text-[var(--text)]">{notifPermission}</span>
                   {!isNotificationSupported() ? ' (not supported in this browser)' : ''}
                 </p>
-                <p className="mt-1 text-xs text-[var(--text-muted)]">MVP note: reminders trigger while the app is open. Background delivery is planned for a later phase.</p>
+                <p className="mt-1 text-xs text-[var(--text-muted)]">MVP note: reminders trigger while the app is open. Background delivery is planned for a later phase. For best results, install MyClndr as an app (PWA).</p>
               </div>
               <button type="button" onClick={handleEnableNotifications} className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2 text-sm hover:bg-[var(--bg-muted)]">
                 {notifPermission === 'granted' ? 'Permission granted' : 'Enable'}
