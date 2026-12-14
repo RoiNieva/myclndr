@@ -1,0 +1,204 @@
+import { useEffect, useMemo, useState } from 'react'
+import type { Category, EventDraft, EventItem } from '@/types'
+import { fromLocalInputValue, getTimeZone, makeDefaultEventTimes, toLocalInputValue } from '@/lib/date/utils'
+
+interface Props {
+  open: boolean
+  categories: Category[]
+  initial?: EventItem | null
+  initialStart?: string
+  initialEnd?: string
+  defaultDurationMinutes: number
+  defaultReminderMinutes: number
+  onClose: () => void
+  onSave: (draft: EventDraft) => Promise<void>
+  onDelete?: () => Promise<void>
+}
+
+function toDraft(initial: EventItem | null | undefined, initialStart: string | undefined, initialEnd: string | undefined, defaultDurationMinutes: number, defaultReminderMinutes: number, defaultCategoryId: string): EventDraft {
+  if (initial) {
+    return {
+      title: initial.title,
+      description: initial.description ?? '',
+      location: initial.location ?? '',
+      start: toLocalInputValue(initial.start),
+      end: toLocalInputValue(initial.end),
+      allDay: initial.allDay,
+      categoryId: initial.categoryId ?? defaultCategoryId,
+      reminderMinutes: initial.reminderMinutes.length ? initial.reminderMinutes : [defaultReminderMinutes],
+      status: initial.status,
+    }
+  }
+  const defaults = initialStart && initialEnd
+    ? { start: new Date(initialStart), end: new Date(initialEnd) }
+    : makeDefaultEventTimes(new Date(), defaultDurationMinutes)
+  return {
+    title: '',
+    description: '',
+    location: '',
+    start: toLocalInputValue(defaults.start.toISOString()),
+    end: toLocalInputValue(defaults.end.toISOString()),
+    allDay: false,
+    categoryId: defaultCategoryId,
+    reminderMinutes: [defaultReminderMinutes],
+    status: 'scheduled',
+  }
+}
+
+export default function EventFormModal({
+  open,
+  categories,
+  initial,
+  initialStart,
+  initialEnd,
+  defaultDurationMinutes,
+  defaultReminderMinutes,
+  onClose,
+  onSave,
+  onDelete,
+}: Props) {
+  const defaultCategoryId = categories[0]?.id ?? ''
+  const seed = useMemo(
+    () => toDraft(initial, initialStart, initialEnd, defaultDurationMinutes, defaultReminderMinutes, defaultCategoryId),
+    [initial, initialStart, initialEnd, defaultDurationMinutes, defaultReminderMinutes, defaultCategoryId],
+  )
+  const [draft, setDraft] = useState<EventDraft>(seed)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (open) {
+      setDraft(seed)
+      setError(null)
+      setSaving(false)
+    }
+  }, [open, seed])
+
+  if (!open) return null
+
+  const update = <K extends keyof EventDraft>(key: K, value: EventDraft[K]) => {
+    setDraft((d) => ({ ...d, [key]: value }))
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    setError(null)
+    if (!draft.title.trim()) { setError('Title is required.'); return }
+    const startIso = fromLocalInputValue(draft.start)
+    const endIso = fromLocalInputValue(draft.end)
+    if (new Date(endIso) <= new Date(startIso)) { setError('End time must be after start time.'); return }
+    setSaving(true)
+    try {
+      await onSave({ ...draft, start: startIso, end: endIso })
+      onClose()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save event.')
+      setSaving(false)
+    }
+  }
+
+  async function handleDelete() {
+    if (!onDelete) return
+    if (!confirm('Delete this event?')) return
+    setSaving(true)
+    try {
+      await onDelete()
+      onClose()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not delete event.')
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/20 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" role="dialog" aria-modal="true">
+      <div className="max-h-[92vh] w-full overflow-auto rounded-t-3xl border border-[var(--border)] bg-[var(--bg-elevated)] p-5 shadow-[var(--shadow)] sm:max-w-2xl sm:rounded-3xl">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold tracking-[0.16em] text-[var(--accent-strong)] uppercase">{initial ? 'Edit event' : 'New event'}</p>
+            <h3 className="mt-1 text-xl font-semibold text-[var(--text)]">{initial ? 'Update your plan' : 'Add to your calendar'}</h3>
+            <p className="mt-1 text-sm text-[var(--text-muted)]">Time zone: {getTimeZone()}</p>
+          </div>
+          <button type="button" onClick={onClose} className="rounded-lg px-2 py-1 text-sm text-[var(--text-muted)] hover:bg-[var(--bg-muted)]">Close</button>
+        </div>
+
+        <form className="mt-5 space-y-4" onSubmit={handleSubmit}>
+          <div>
+            <label className="mb-1.5 block text-sm font-medium text-[var(--text)]" htmlFor="event-title">Title *</label>
+            <input id="event-title" value={draft.title} onChange={(e) => update('title', e.target.value)} className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm outline-none focus:border-[var(--accent)]" placeholder="e.g. Doctor appointment" required />
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-[var(--text)]" htmlFor="event-start">Start</label>
+              <input id="event-start" type="datetime-local" value={draft.start} onChange={(e) => update('start', e.target.value)} className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm" />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-[var(--text)]" htmlFor="event-end">End</label>
+              <input id="event-end" type="datetime-local" value={draft.end} onChange={(e) => update('end', e.target.value)} className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm" />
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-[var(--text)]" htmlFor="event-category">Category</label>
+              <select id="event-category" value={draft.categoryId} onChange={(e) => update('categoryId', e.target.value)} className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm">
+                <option value="">None</option>
+                {categories.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-[var(--text)]" htmlFor="event-reminder">Reminder</label>
+              <select id="event-reminder" value={String(draft.reminderMinutes[0] ?? 10)} onChange={(e) => update('reminderMinutes', [Number(e.target.value)])} className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm">
+                {[0, 5, 10, 15, 30, 60, 120, 1440].map((m) => (
+                  <option key={m} value={m}>{m === 0 ? 'At time of event' : m === 1440 ? '1 day before' : `${m} minutes before`}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-sm font-medium text-[var(--text)]" htmlFor="event-location">Location</label>
+            <input id="event-location" value={draft.location} onChange={(e) => update('location', e.target.value)} className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm" placeholder="Optional" />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-sm font-medium text-[var(--text)]" htmlFor="event-notes">Notes</label>
+            <textarea id="event-notes" value={draft.description} onChange={(e) => update('description', e.target.value)} className="min-h-24 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm" placeholder="Optional notes" />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4 text-sm">
+            <label className="inline-flex items-center gap-2 text-[var(--text-muted)]">
+              <input type="checkbox" checked={draft.allDay} onChange={(e) => update('allDay', e.target.checked)} />
+              All day
+            </label>
+            <label className="inline-flex items-center gap-2 text-[var(--text-muted)]">
+              <span>Status</span>
+              <select value={draft.status} onChange={(e) => update('status', e.target.value as EventDraft['status'])} className="rounded-lg border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 text-sm">
+                <option value="scheduled">Scheduled</option>
+                <option value="completed">Completed</option>
+                <option value="cancelled">Cancelled</option>
+              </select>
+            </label>
+          </div>
+
+          {error && <p className="rounded-xl bg-[#fbeae8] px-3 py-2 text-sm text-[#a44a42]">{error}</p>}
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-4">
+            <div>
+              {initial && onDelete && (
+                <button type="button" onClick={handleDelete} disabled={saving} className="rounded-xl px-3 py-2 text-sm text-[#a44a42] hover:bg-[#fbeae8] disabled:opacity-60">Delete</button>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={onClose} className="rounded-xl px-4 py-2.5 text-sm text-[var(--text-muted)] hover:bg-[var(--bg-muted)]">Cancel</button>
+              <button type="submit" disabled={saving} className="rounded-xl bg-[var(--accent-strong)] px-4 py-2.5 text-sm font-medium text-white hover:opacity-95 disabled:opacity-60">
+                {saving ? 'Saving...' : initial ? 'Save changes' : 'Save event'}
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}

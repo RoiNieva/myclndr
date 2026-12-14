@@ -7,7 +7,15 @@ It is being built as a **local-first web app + installable PWA** (free to host o
 
 ## Status
 
-**Milestone 0 (in progress):** project scaffold, app shell, GitHub/Vercel-ready setup.
+**Milestone 1 (complete):** local-first data model + event CRUD + working calendar views.
+
+- [x] Milestone 0: scaffold + app shell + deploy-ready setup
+- [x] Milestone 1: local-first data model + event CRUD + settings persistence
+- [x] Calendar views wired to real data: My Day / Day / Week / Month / Year
+- [x] Search and settings pages wired to local data
+- [ ] Milestone 2: reminders + notifications + voice (TTS)
+- [ ] Milestone 3: PWA polish + QA + production hardening
+- [ ] Phase 5: optional sync/accounts and NIST-PQC-capable service integrations
 
 ## MVP direction
 
@@ -72,14 +80,6 @@ MyClndr follows a **NIST PQC-first** security policy:
 - **Privacy:** personal schedule data stays on the device in MVP; voice/TTS is handled locally in-browser where possible.
 - **Supply chain:** locked dependencies, dependency audits/updates, and trusted hosting.
 
-## Roadmap (high level)
-
-- [x] Milestone 0: scaffold + app shell + deploy-ready setup
-- [ ] Milestone 1: local-first data model + event CRUD
-- [ ] Milestone 2: calendar views + My Day planning flow
-- [ ] Milestone 3: reminders + voice (TTS)
-- [ ] Milestone 4: PWA polish + QA + production hardening
-- [ ] Phase 5: optional sync/accounts and NIST-PQC-capable service integrations
 
 ## License
 
