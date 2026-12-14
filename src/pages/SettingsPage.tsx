@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useAppContext } from '@/app/AppContext'
 import { saveSettings } from '@/lib/db/settings'
+import { getNotificationPermission, isNotificationSupported, requestNotificationPermission } from '@/lib/notifications/reminders'
+import { getVoices, isSpeechSupported, speak, stopSpeaking } from '@/lib/voice/tts'
 import type { Settings, ThemeMode, TimeFormat } from '@/types'
 
 export default function SettingsPage() {
@@ -8,6 +10,16 @@ export default function SettingsPage() {
   const [local, setLocal] = useState<Settings>(settings)
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [notifPermission, setNotifPermission] = useState<string>(() => getNotificationPermission())
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([])
+
+  useEffect(() => {
+    if (!isSpeechSupported()) return
+    const load = () => setVoices(getVoices())
+    load()
+    window.speechSynthesis.addEventListener('voiceschanged', load)
+    return () => window.speechSynthesis.removeEventListener('voiceschanged', load)
+  }, [])
 
   useEffect(() => { setLocal(settings) }, [settings])
 
@@ -23,6 +35,23 @@ export default function SettingsPage() {
     setSaving(false)
     setSaved(true)
     setTimeout(() => setSaved(false), 2000)
+  }
+
+  async function handleEnableNotifications() {
+    const perm = await requestNotificationPermission()
+    setNotifPermission(perm)
+    if (perm === 'granted') {
+      const next = { ...local, notificationsEnabled: true }
+      setLocal(next)
+      await saveSettings(next)
+      setSaved(true)
+      setTimeout(() => setSaved(false), 2000)
+    }
+  }
+
+  function handleTestVoice() {
+    const ok = speak('Hello from MyClndr. This is your voice reminder test.', local.voice)
+    if (!ok) alert('Voice is not available. Make sure voice is enabled and your browser supports speech synthesis.')
   }
 
   return (
@@ -77,22 +106,83 @@ export default function SettingsPage() {
         </section>
 
         <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-5 shadow-[var(--shadow)]">
-          <h3 className="text-base font-semibold text-[var(--text)]">Reminders &amp; voice</h3>
+          <h3 className="text-base font-semibold text-[var(--text)]">Reminders &amp; notifications</h3>
+          <div className="mt-4 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-[var(--bg)] px-4 py-3 text-sm">
+              <div>
+                <p className="font-medium text-[var(--text)]">Browser notifications</p>
+                <p className="text-[var(--text-muted)]">
+                  Permission: <span className="font-medium text-[var(--text)]">{notifPermission}</span>
+                  {!isNotificationSupported() ? ' (not supported in this browser)' : ''}
+                </p>
+                <p className="mt-1 text-xs text-[var(--text-muted)]">MVP note: reminders trigger while the app is open. Background delivery is planned for a later phase.</p>
+              </div>
+              <button type="button" onClick={handleEnableNotifications} className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2 text-sm hover:bg-[var(--bg-muted)]">
+                {notifPermission === 'granted' ? 'Permission granted' : 'Enable'}
+              </button>
+            </div>
+
+            <label className="flex items-center justify-between gap-4 rounded-xl bg-[var(--bg)] px-4 py-3 text-sm">
+              <div>
+                <p className="font-medium text-[var(--text)]">Use notifications for reminders</p>
+                <p className="text-[var(--text-muted)]">Show a browser notification when a reminder is due (requires permission).</p>
+              </div>
+              <input type="checkbox" checked={local.notificationsEnabled} onChange={(e) => update('notificationsEnabled', e.target.checked)} />
+            </label>
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-5 shadow-[var(--shadow)]">
+          <h3 className="text-base font-semibold text-[var(--text)]">Voice (text-to-speech)</h3>
           <div className="mt-4 space-y-4">
             <label className="flex items-center justify-between gap-4 rounded-xl bg-[var(--bg)] px-4 py-3 text-sm">
               <div>
                 <p className="font-medium text-[var(--text)]">Enable voice responses</p>
-                <p className="text-[var(--text-muted)]">Allow MyClndr to read schedules out loud (TTS).</p>
+                <p className="text-[var(--text-muted)]">Allow MyClndr to read schedules out loud (TTS). {isSpeechSupported() ? '' : 'Not supported in this browser.'}</p>
               </div>
               <input type="checkbox" checked={local.voice.enabled} onChange={(e) => setLocal((s) => ({ ...s, voice: { ...s.voice, enabled: e.target.checked } }))} />
             </label>
+
             <label className="flex items-center justify-between gap-4 rounded-xl bg-[var(--bg)] px-4 py-3 text-sm">
               <div>
-                <p className="font-medium text-[var(--text)]">Notifications (planned)</p>
-                <p className="text-[var(--text-muted)]">Browser notification permission and delivery are wired in Milestone 2/3.</p>
+                <p className="font-medium text-[var(--text)]">Speak reminders automatically</p>
+                <p className="text-[var(--text-muted)]">When a reminder fires while the app is open, read it aloud.</p>
               </div>
-              <input type="checkbox" checked={local.notificationsEnabled} onChange={(e) => update('notificationsEnabled', e.target.checked)} />
+              <input type="checkbox" checked={local.voice.autoSpeakReminders} onChange={(e) => setLocal((s) => ({ ...s, voice: { ...s.voice, autoSpeakReminders: e.target.checked } }))} />
             </label>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block text-sm">
+                <span className="mb-1.5 block font-medium text-[var(--text)]">Voice</span>
+                <select
+                  value={local.voice.voiceURI ?? ''}
+                  onChange={(e) => setLocal((s) => ({ ...s, voice: { ...s.voice, voiceURI: e.target.value || null } }))}
+                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm"
+                >
+                  <option value="">System default</option>
+                  {voices.map((v) => (
+                    <option key={v.voiceURI} value={v.voiceURI}>{v.name} ({v.lang}){v.default ? ' — default' : ''}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1.5 block font-medium text-[var(--text)]">Volume ({Math.round(local.voice.volume * 100)}%)</span>
+                <input type="range" min={0} max={1} step={0.1} value={local.voice.volume} onChange={(e) => setLocal((s) => ({ ...s, voice: { ...s.voice, volume: Number(e.target.value) } }))} className="w-full" />
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1.5 block font-medium text-[var(--text)]">Rate ({local.voice.rate.toFixed(1)}x)</span>
+                <input type="range" min={0.5} max={1.5} step={0.1} value={local.voice.rate} onChange={(e) => setLocal((s) => ({ ...s, voice: { ...s.voice, rate: Number(e.target.value) } }))} className="w-full" />
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1.5 block font-medium text-[var(--text)]">Pitch ({local.voice.pitch.toFixed(1)})</span>
+                <input type="range" min={0.5} max={1.5} step={0.1} value={local.voice.pitch} onChange={(e) => setLocal((s) => ({ ...s, voice: { ...s.voice, pitch: Number(e.target.value) } }))} className="w-full" />
+              </label>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={handleTestVoice} className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-2 text-sm hover:bg-[var(--bg-muted)]">Test voice</button>
+              <button type="button" onClick={() => stopSpeaking()} className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-2 text-sm text-[var(--text-muted)] hover:bg-[var(--bg-muted)]">Stop</button>
+            </div>
           </div>
         </section>
 

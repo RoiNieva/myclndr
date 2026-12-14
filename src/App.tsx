@@ -5,7 +5,9 @@ import { db, ensureDbReady } from '@/lib/db/database'
 import { createEvent, deleteEvent, updateEvent } from '@/lib/db/events'
 import { AppContext } from '@/app/AppContext'
 import EventFormModal from '@/features/events/EventFormModal'
+import ReminderCenter from '@/features/reminders/ReminderCenter'
 import { getDefaultSettings, makeDefaultEventTimes } from '@/lib/date/utils'
+import { speak } from '@/lib/voice/tts'
 import type { EventDraft, EventItem } from '@/types'
 
 const navItems = [
@@ -52,12 +54,21 @@ export default function App() {
   }
 
   async function handleSave(draft: EventDraft) {
-    if (editing) await updateEvent(editing.id, draft)
-    else await createEvent(draft)
+    if (editing) {
+      await updateEvent(editing.id, draft)
+      speak(`Appointment updated: ${draft.title || 'Untitled event'}.`, settings.voice)
+    } else {
+      await createEvent(draft)
+      speak(`Appointment saved: ${draft.title || 'Untitled event'}.`, settings.voice)
+    }
   }
 
   async function handleDelete() {
-    if (editing) await deleteEvent(editing.id)
+    if (editing) {
+      const title = editing.title
+      await deleteEvent(editing.id)
+      speak(`Appointment deleted: ${title}.`, settings.voice)
+    }
   }
 
   const pageTitle = useMemo(() => {
@@ -173,6 +184,8 @@ export default function App() {
         onSave={handleSave}
         onDelete={editing ? handleDelete : undefined}
       />
+
+      <ReminderCenter />
     </AppContext.Provider>
   )
 }

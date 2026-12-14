@@ -1,11 +1,27 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { isSameDay, parseISO } from 'date-fns'
 import { useAppContext } from '@/app/AppContext'
 import { formatDayHeading, formatDisplayTime } from '@/lib/date/utils'
+import { buildDaySummary, isSpeechSupported, speak, stopSpeaking } from '@/lib/voice/tts'
 
 export default function MyDayPage() {
   const { events, categories, settings, openNewEvent, openEditEvent } = useAppContext()
   const today = new Date()
+  const [voiceMessage, setVoiceMessage] = useState<string | null>(null)
+
+  function handleReadDay() {
+    if (!isSpeechSupported()) {
+      setVoiceMessage('Voice is not supported in this browser.')
+      return
+    }
+    if (!settings.voice.enabled) {
+      setVoiceMessage('Voice is turned off in Settings.')
+      return
+    }
+    const summary = buildDaySummary(events, settings.timeFormat, today)
+    const ok = speak(summary, settings.voice)
+    setVoiceMessage(ok ? 'Reading your schedule...' : 'Could not start voice playback.')
+  }
 
   const todaysEvents = useMemo(() => {
     return events
@@ -34,14 +50,34 @@ export default function MyDayPage() {
             A calm view of what matters today. Add plans, keep track, and stay on time.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => openNewEvent()}
-          className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-medium text-[var(--text)] hover:bg-[var(--bg-muted)]"
-        >
-          + Add plan
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleReadDay}
+            className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-4 py-2.5 text-sm font-medium text-[var(--text)] hover:bg-[var(--bg-muted)]"
+          >
+            🔊 Read my day
+          </button>
+          <button
+            type="button"
+            onClick={() => { stopSpeaking(); setVoiceMessage('Stopped.'); }}
+            className="rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] px-3 py-2.5 text-sm text-[var(--text-muted)] hover:bg-[var(--bg-muted)]"
+            aria-label="Stop voice"
+            title="Stop voice"
+          >
+            Stop
+          </button>
+          <button
+            type="button"
+            onClick={() => openNewEvent()}
+            className="rounded-xl bg-[var(--accent-strong)] px-4 py-2.5 text-sm font-medium text-white hover:opacity-95"
+          >
+            + Add plan
+          </button>
+        </div>
       </div>
+
+      {voiceMessage && <p className="rounded-xl bg-[var(--bg-muted)] px-4 py-2 text-sm text-[var(--text-muted)]">{voiceMessage}</p>}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <section className="rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-5 shadow-[var(--shadow)] lg:col-span-2">
@@ -103,7 +139,7 @@ export default function MyDayPage() {
             </li>
             <li className="flex items-center justify-between rounded-xl bg-[var(--bg)] px-3 py-3">
               <span className="text-[var(--text-muted)]">Voice</span>
-              <span className="font-semibold text-[var(--accent-strong)]">{settings.voice.enabled ? 'On (Phase 2)' : 'Off'}</span>
+              <span className="font-semibold text-[var(--accent-strong)]">{settings.voice.enabled ? 'On' : 'Off'}</span>
             </li>
           </ul>
 
