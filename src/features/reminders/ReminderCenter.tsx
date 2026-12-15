@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAppContext } from '@/app/AppContext'
-import { getDueReminders, markReminderFired, showBrowserNotification, syncRecurringReminders } from '@/lib/notifications/reminders'
+import { getDueReminders, markReminderFired, showBrowserNotification, snoozeReminder, syncRecurringReminders } from '@/lib/notifications/reminders'
 import { buildReminderMessage, speak } from '@/lib/voice/tts'
 import { formatDisplayTime } from '@/lib/date/utils'
 
 interface Notice {
-  id: string
+  reminderId: string
   title: string
   body: string
 }
@@ -22,7 +22,6 @@ export default function ReminderCenter() {
       if (checkingRef.current) return
       checkingRef.current = true
       try {
-        // keep recurring reminders scheduled (repairs missed/after-fire gaps)
         await syncRecurringReminders(new Date())
         const due = await getDueReminders(new Date())
         if (!mounted || due.length === 0) return
@@ -31,22 +30,15 @@ export default function ReminderCenter() {
           const body = buildReminderMessage(event.title, reminder.minutesBefore)
           const title = 'MyClndr reminder'
 
-          // In-app notice (always)
-          setNotices((prev) => [{ id: reminder.id, title: event.title, body }, ...prev].slice(0, 5))
+          setNotices((prev) => [{ reminderId: reminder.id, title: event.title, body }, ...prev].slice(0, 5))
 
-          // Browser notification (if enabled + permitted)
           if (settings.notificationsEnabled) {
             await showBrowserNotification(title, body)
           }
-
-          // Voice (only when app is active; respects setting)
           if (settings.voice.enabled && settings.voice.autoSpeakReminders) {
             speak(body, settings.voice)
           }
-
           await markReminderFired(reminder.id)
-
-          // Also include time context in notice text via console-friendly detail; no-op for UI
           void formatDisplayTime(event.start, settings.timeFormat)
         }
       } finally {
@@ -54,18 +46,27 @@ export default function ReminderCenter() {
       }
     }
 
-    // Check soon after load, then every 30s (MVP in-app scheduler)
     void check()
     const interval = window.setInterval(() => { void check() }, 30_000)
     return () => { mounted = false; window.clearInterval(interval) }
   }, [settings.notificationsEnabled, settings.voice, settings.timeFormat])
+
+  function handleDismiss(reminderId: string) {
+    // Reminder was already marked fired when shown; dismiss only hides the toast.
+    setNotices((prev) => prev.filter((x) => x.reminderId !== reminderId))
+  }
+
+  async function handleSnooze(reminderId: string, minutes: number) {
+    setNotices((prev) => prev.filter((x) => x.reminderId !== reminderId))
+    await snoozeReminder(reminderId, minutes).catch(() => {})
+  }
 
   if (notices.length === 0) return null
 
   return (
     <div className="pointer-events-none fixed right-4 bottom-4 z-50 flex w-[min(360px,calc(100vw-2rem))] flex-col gap-2">
       {notices.map((n) => (
-        <div key={n.id} className="pointer-events-auto soft-appear rounded-2xl border border-[color-mix(in_srgb,var(--accent-blue)_20%,white)] bg-[linear-gradient(180deg,#ffffff_0%,#f3f9fc_100%)] p-4 shadow-[var(--shadow-hover)]">
+        <div key={n.reminderId} className="pointer-events-auto soft-appear rounded-2xl border border-[color-mix(in_srgb,var(--accent-blue)_20%,white)] bg-[linear-gradient(180deg,#ffffff_0%,#f3f9fc_100%)] p-4 shadow-[var(--shadow-hover)]">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="inline-flex rounded-full bg-[var(--accent-blue-soft)] px-2 py-0.5 text-[10px] font-semibold tracking-[0.12em] text-[var(--accent-blue-strong)] uppercase">Reminder</p>
@@ -74,12 +75,25 @@ export default function ReminderCenter() {
             </div>
             <button
               type="button"
-              onClick={() => setNotices((prev) => prev.filter((x) => x.id !== n.id))}
+              onClick={() => { void handleDismiss(n.reminderId) }}
               className="rounded-md px-2 py-1 text-xs text-[var(--text-muted)] hover:bg-white"
               aria-label="Dismiss reminder"
             >
               Dismiss
             </button>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="text-[11px] text-[var(--text-muted)]">Snooze:</span>
+            {[5, 10, 30].map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => { void handleSnooze(n.reminderId, m) }}
+                className="rounded-lg border border-[color-mix(in_srgb,var(--accent-blue)_20%,white)] bg-white px-2 py-1 text-[11px] font-medium text-[var(--accent-blue-strong)] hover:bg-[var(--accent-blue-soft)]"
+              >
+                {m}m
+              </button>
+            ))}
           </div>
         </div>
       ))}

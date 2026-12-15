@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { useAppContext } from '@/app/AppContext'
 import { saveSettings } from '@/lib/db/settings'
 import { exportBackup, importBackup } from '@/lib/db/backup'
-import { getNotificationPermission, isNotificationSupported, requestNotificationPermission } from '@/lib/notifications/reminders'
+import { getNotificationPermission, isNotificationSupported, listReminderStatuses, requestNotificationPermission } from '@/lib/notifications/reminders'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { getVoices, isSpeechSupported, speak, stopSpeaking } from '@/lib/voice/tts'
 import type { Settings, ThemeMode, TimeFormat } from '@/types'
 
@@ -16,6 +17,7 @@ export default function SettingsPage() {
   const [backupMsg, setBackupMsg] = useState<string | null>(null)
   const [importMode, setImportMode] = useState<'replace' | 'merge'>('replace')
   const [busyBackup, setBusyBackup] = useState(false)
+  const reminderRows = useLiveQuery(() => listReminderStatuses(12), [], []) ?? []
 
   useEffect(() => {
     if (!isSpeechSupported()) return
@@ -188,6 +190,33 @@ export default function SettingsPage() {
               </div>
               <input type="checkbox" checked={local.notificationsEnabled} onChange={(e) => update('notificationsEnabled', e.target.checked)} />
             </label>
+
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--bg)] p-4">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-medium text-[var(--text)]">Reminder status (recent)</p>
+                <span className="text-xs text-[var(--text-muted)]">In-app scheduler</span>
+              </div>
+              {reminderRows.length === 0 ? (
+                <p className="mt-2 text-sm text-[var(--text-muted)]">No reminders yet.</p>
+              ) : (
+                <ul className="mt-3 space-y-2">
+                  {reminderRows.map((r) => (
+                    <li key={r.id} className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-white px-3 py-2 text-sm">
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-[var(--text)]">{r.eventTitle}</p>
+                        <p className="text-xs text-[var(--text-muted)]">{new Date(r.triggerAt).toLocaleString()} · {r.minutesBefore} min before</p>
+                      </div>
+                      <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                        r.status === 'pending' ? 'bg-[var(--accent-blue-soft)] text-[var(--accent-blue-strong)]' :
+                        r.status === 'fired' ? 'bg-[#ecf7ef] text-[#4f7d5c]' :
+                        r.status === 'missed' ? 'bg-[#fff3e8] text-[#b36a2c]' :
+                        'bg-[#f3f1ee] text-[var(--text-muted)]'
+                      }`}>{r.status}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
         </section>
 

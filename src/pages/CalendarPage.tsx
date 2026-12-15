@@ -4,6 +4,7 @@ import { addDays, addMonths, addWeeks, endOfWeek, format, isSameDay, startOfWeek
 import { useAppContext } from '@/app/AppContext'
 import { formatDisplayTime, formatMonthHeading, monthGridDays, sameMonth } from '@/lib/date/utils'
 import { expandEventsForDay } from '@/lib/date/recurrence'
+import { rescheduleEvent, setEventStatus } from '@/lib/db/events'
 import type { EventItem } from '@/types'
 
 const labels: Record<string, { title: string; subtitle: string }> = {
@@ -129,6 +130,12 @@ function MonthView({ cursor, events, weekStartsOn, timeFormat, catColor, onOpenN
   )
 }
 
+function hourLabel(hour: number, timeFormat: '12h' | '24h') {
+  const d = new Date()
+  d.setHours(hour, 0, 0, 0)
+  return format(d, timeFormat === '24h' ? 'HH:00' : 'h a')
+}
+
 function WeekView({ cursor, events, weekStartsOn, timeFormat, catColor, onOpenEdit, onOpenNew }: {
   cursor: Date
   events: EventItem[]
@@ -140,35 +147,73 @@ function WeekView({ cursor, events, weekStartsOn, timeFormat, catColor, onOpenEd
 }) {
   const start = startOfWeek(cursor, { weekStartsOn })
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i))
+  const hours = Array.from({ length: 15 }, (_, i) => i + 7) // 7am-9pm
+  const now = new Date()
+
   return (
-    <div className="grid gap-3 md:grid-cols-7">
-      {days.map((day) => {
-        const dayEvents = expandEventsForDay(events, day).filter((o) => o.event.status !== 'cancelled')
-        const isToday = isSameDay(day, new Date())
-        return (
-          <div key={day.toISOString()} className={`rounded-xl border border-[var(--border)] bg-white/80 p-3 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow)] ${isToday ? 'ring-2 ring-[var(--accent-blue)] bg-[linear-gradient(180deg,#edf6fc_0%,#f8fcff_100%)]' : ''}`}>
-            <div className="flex items-center justify-between">
-              <div>
+    <div className="overflow-x-auto">
+      <div className="min-w-[980px]">
+        <div className="grid grid-cols-[72px_repeat(7,minmax(0,1fr))] gap-2">
+          <div />
+          {days.map((day) => {
+            const isToday = isSameDay(day, now)
+            return (
+              <div key={day.toISOString()} className={`rounded-xl border px-2 py-2 text-center ${isToday ? 'border-[color-mix(in_srgb,var(--accent-blue)_35%,white)] bg-[var(--accent-blue-soft)]' : 'border-[var(--border)] bg-white'}`}>
                 <p className={`text-xs ${isToday ? 'text-[var(--accent-blue-strong)]' : 'text-[var(--text-muted)]'}`}>{format(day, 'EEE')}</p>
                 <p className={`text-sm font-semibold ${isToday ? 'text-[var(--accent-blue-strong)]' : 'text-[var(--text)]'}`}>{format(day, 'MMM d')}</p>
+                <button type="button" onClick={() => onOpenNew(day)} className="mt-1 text-[11px] font-medium text-[var(--accent-blue-strong)] hover:underline">+ Add</button>
               </div>
-              <button type="button" onClick={() => onOpenNew(day)} className="rounded-md px-2 py-1 text-xs font-medium text-[var(--accent-blue-strong)] hover:bg-[var(--accent-blue-soft)]">+ Add</button>
-            </div>
-            <div className="mt-3 space-y-2">
-              {dayEvents.length === 0 ? <p className="text-xs text-[var(--text-muted)]">No plans</p> :
-                dayEvents.map((o) => (
-                  <button key={`${o.event.id}-${o.occurrenceStart}`} type="button" onClick={() => onOpenEdit(o.event)} className="w-full rounded-lg border border-[var(--border)] bg-white px-2 py-2 text-left transition-all hover:-translate-y-0.5 hover:border-[color-mix(in_srgb,var(--accent-blue)_35%,white)] hover:bg-[var(--accent-blue-soft)]/40 hover:shadow-[var(--shadow)]">
-                    <div className="flex items-center gap-2">
-                      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: catColor(o.event.categoryId) }} />
-                      <p className="truncate text-xs font-medium text-[var(--text)]">{o.event.title}</p>
-                    </div>
-                    <p className="mt-1 text-[11px] text-[var(--text-muted)]">{o.event.allDay ? 'All day' : formatDisplayTime(o.occurrenceStart, timeFormat)}</p>
-                  </button>
-                ))}
-            </div>
+            )
+          })}
+        </div>
+
+        <div className="mt-3 space-y-1">
+          <div className="grid grid-cols-[72px_repeat(7,minmax(0,1fr))] gap-2">
+            <div className="pt-2 text-[11px] text-[var(--text-muted)]">All day</div>
+            {days.map((day) => {
+              const allDay = expandEventsForDay(events, day).filter((o) => o.event.status !== 'cancelled' && o.event.allDay)
+              return (
+                <div key={day.toISOString() + '-allday'} className="min-h-10 rounded-lg border border-[var(--border)] bg-white/70 p-1">
+                  <div className="space-y-1">
+                    {allDay.map((o) => (
+                      <button key={`${o.event.id}-${o.occurrenceStart}`} type="button" onClick={() => onOpenEdit(o.event)} className="block w-full truncate rounded px-1.5 py-1 text-left text-[10px] text-white" style={{ backgroundColor: catColor(o.event.categoryId) }} title={o.event.title}>
+                        {o.event.title}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )
+            })}
           </div>
-        )
-      })}
+
+          {hours.map((hour) => (
+            <div key={hour} className="grid grid-cols-[72px_repeat(7,minmax(0,1fr))] gap-2">
+              <div className="pt-2 text-[11px] text-[var(--text-muted)]">{hourLabel(hour, timeFormat)}</div>
+              {days.map((day) => {
+                const slotEvents = expandEventsForDay(events, day)
+                  .filter((o) => o.event.status !== 'cancelled' && !o.event.allDay && new Date(o.occurrenceStart).getHours() === hour)
+                const isToday = isSameDay(day, now)
+                const isNowHour = isToday && now.getHours() === hour
+                return (
+                  <div key={day.toISOString() + hour} className={`min-h-14 rounded-lg border p-1 ${isNowHour ? 'border-[color-mix(in_srgb,var(--accent-blue)_45%,white)] bg-[var(--accent-blue-soft)]/40' : 'border-[var(--border)] bg-white/70'}`}>
+                    <div className="space-y-1">
+                      {slotEvents.map((o) => (
+                        <button key={`${o.event.id}-${o.occurrenceStart}`} type="button" onClick={() => onOpenEdit(o.event)} className="block w-full rounded-md border border-[var(--border)] bg-white px-1.5 py-1 text-left hover:bg-[var(--accent-blue-soft)]/30">
+                          <div className="flex items-center gap-1">
+                            <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: catColor(o.event.categoryId) }} />
+                            <p className="truncate text-[10px] font-medium text-[var(--text)]">{o.event.title}</p>
+                          </div>
+                          <p className="text-[10px] text-[var(--text-muted)]">{formatDisplayTime(o.occurrenceStart, timeFormat)}</p>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   )
 }
@@ -182,37 +227,73 @@ function DayView({ cursor, events, timeFormat, catColor, onOpenEdit, onOpenNew }
   onOpenNew: (d: Date) => void
 }) {
   const dayEvents = expandEventsForDay(events, cursor).filter((o) => o.event.status !== 'cancelled')
+  const now = new Date()
+  const showNow = isSameDay(cursor, now)
+  const hours = Array.from({ length: 15 }, (_, i) => i + 7) // 7am-9pm
+  const allDay = dayEvents.filter((o) => o.event.allDay)
+  const timed = dayEvents.filter((o) => !o.event.allDay)
+
   return (
     <div>
       <div className="mb-4 flex items-center justify-between">
         <p className="inline-flex rounded-full bg-[var(--accent-blue-soft)] px-3 py-1 text-sm font-medium text-[var(--accent-blue-strong)]">{format(cursor, 'EEEE, MMMM d')}</p>
         <button type="button" onClick={() => onOpenNew(cursor)} className="rounded-lg px-2 py-1 text-sm font-medium text-[var(--accent-blue-strong)] hover:bg-[var(--accent-blue-soft)]">+ Add event</button>
       </div>
-      {dayEvents.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--bg)] px-5 py-10 text-center text-sm text-[var(--text-muted)]">No plans for this day.</div>
-      ) : (
-        <ul className="space-y-3">
-          {dayEvents.map((o) => (
-            <li key={`${o.event.id}-${o.occurrenceStart}`}>
-              <button type="button" onClick={() => onOpenEdit(o.event)} className="card-surface flex w-full items-start gap-3 rounded-xl border border-[var(--border)] bg-[linear-gradient(180deg,#ffffff_0%,#f8fbfd_100%)] px-4 py-3 text-left hover:border-[color-mix(in_srgb,var(--accent-blue)_35%,white)] hover:bg-[var(--accent-blue-soft)]/40">
-                <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: catColor(o.event.categoryId) }} />
-                <div>
-                  <p className="font-medium text-[var(--text)]">
-                    {o.event.title}
-                    {o.event.recurrenceRule && o.event.recurrenceRule !== 'none' ? (
-                      <span className="ml-2 rounded-full bg-[var(--accent-blue-soft)] px-2 py-0.5 text-[10px] font-medium text-[var(--accent-blue-strong)]">Repeats</span>
-                    ) : null}
-                  </p>
-                  <p className="mt-1 text-sm text-[var(--text-muted)]">
-                    {o.event.allDay ? 'All day' : `${formatDisplayTime(o.occurrenceStart, timeFormat)} – ${formatDisplayTime(o.occurrenceEnd, timeFormat)}`}
-                    {o.event.location ? ` · ${o.event.location}` : ''}
-                  </p>
-                  {o.event.description && <p className="mt-1 text-sm text-[var(--text-muted)]">{o.event.description}</p>}
-                </div>
+      {showNow && <div className="mb-3 flex items-center gap-2 text-xs text-[var(--accent-blue-strong)]"><span className="h-2 w-2 rounded-full bg-[var(--accent-blue)]"></span>Now: {format(now, timeFormat === '24h' ? 'HH:mm' : 'h:mm a')}</div>}
+
+      <div className="mb-4 rounded-xl border border-[var(--border)] bg-white/80 p-3">
+        <p className="text-xs font-medium uppercase tracking-[0.12em] text-[var(--text-muted)]">All day</p>
+        {allDay.length === 0 ? <p className="mt-2 text-sm text-[var(--text-muted)]">No all-day events.</p> : (
+          <div className="mt-2 flex flex-wrap gap-2">
+            {allDay.map((o) => (
+              <button key={`${o.event.id}-${o.occurrenceStart}`} type="button" onClick={() => onOpenEdit(o.event)} className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-white shadow-sm" style={{ backgroundColor: catColor(o.event.categoryId) }}>
+                {o.event.title}
               </button>
-            </li>
-          ))}
-        </ul>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="overflow-x-auto">
+        <div className="min-w-[640px] space-y-1">
+          {hours.map((hour) => {
+            const slotEvents = timed.filter((o) => new Date(o.occurrenceStart).getHours() === hour)
+            const isNowHour = showNow && now.getHours() === hour
+            return (
+              <div key={hour} className="grid grid-cols-[84px_minmax(0,1fr)] gap-3">
+                <div className="pt-2 text-xs text-[var(--text-muted)]">{hourLabel(hour, timeFormat)}</div>
+                <div className={`min-h-16 rounded-xl border p-2 ${isNowHour ? 'border-[color-mix(in_srgb,var(--accent-blue)_45%,white)] bg-[var(--accent-blue-soft)]/35' : 'border-[var(--border)] bg-white/70'}`}>
+                  {slotEvents.length === 0 ? <div className="h-full rounded-lg border border-dashed border-transparent" /> : (
+                    <div className="space-y-2">
+                      {slotEvents.map((o) => (
+                        <div key={`${o.event.id}-${o.occurrenceStart}`} className="rounded-lg border border-[var(--border)] bg-white px-3 py-2 shadow-sm">
+                          <button type="button" onClick={() => onOpenEdit(o.event)} className="w-full text-left">
+                            <div className="flex items-center gap-2">
+                              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: catColor(o.event.categoryId) }} />
+                              <p className="font-medium text-[var(--text)]">{o.event.title}</p>
+                              {o.event.status === 'completed' ? <span className="rounded-full bg-[#ecf7ef] px-2 py-0.5 text-[10px] font-medium text-[#4f7d5c]">Done</span> : null}
+                            </div>
+                            <p className="mt-1 text-xs text-[var(--text-muted)]">{formatDisplayTime(o.occurrenceStart, timeFormat)} – {formatDisplayTime(o.occurrenceEnd, timeFormat)}{o.event.location ? ` · ${o.event.location}` : ''}</p>
+                          </button>
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            <button type="button" onClick={() => { void setEventStatus(o.event.id, o.event.status === 'completed' ? 'scheduled' : 'completed') }} className="rounded-lg px-2 py-1 text-xs text-[#4f7d5c] hover:bg-[#ecf7ef]">{o.event.status === 'completed' ? 'Mark scheduled' : 'Mark done'}</button>
+                            <button type="button" onClick={() => { void setEventStatus(o.event.id, 'cancelled') }} className="rounded-lg px-2 py-1 text-xs text-[#a44a42] hover:bg-[#fbeae8]">Cancel</button>
+                            <button type="button" onClick={() => { void rescheduleEvent(o.event.id, 30) }} className="rounded-lg px-2 py-1 text-xs text-[var(--accent-blue-strong)] hover:bg-[var(--accent-blue-soft)]">+30 min</button>
+                            <button type="button" onClick={() => { void rescheduleEvent(o.event.id, 1440) }} className="rounded-lg px-2 py-1 text-xs text-[var(--accent-blue-strong)] hover:bg-[var(--accent-blue-soft)]">+1 day</button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+
+      {timed.length === 0 && allDay.length === 0 && (
+        <div className="mt-4 rounded-xl border border-dashed border-[var(--border)] bg-[var(--bg)] px-5 py-10 text-center text-sm text-[var(--text-muted)]">No plans for this day.</div>
       )}
     </div>
   )

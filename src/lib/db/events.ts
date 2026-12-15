@@ -71,6 +71,27 @@ export async function deleteEvent(id: string) {
   })
 }
 
+export async function setEventStatus(id: string, status: EventItem['status']) {
+  const existing = await db.events.get(id)
+  if (!existing) return
+  const updated = { ...existing, status, updatedAt: nowIso() }
+  await db.events.put(updated)
+  await syncRemindersForEvent(updated)
+}
+
+export async function rescheduleEvent(id: string, shiftMinutes: number) {
+  const existing = await db.events.get(id)
+  if (!existing) return
+  const start = new Date(existing.start)
+  const end = new Date(existing.end)
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return
+  start.setMinutes(start.getMinutes() + shiftMinutes)
+  end.setMinutes(end.getMinutes() + shiftMinutes)
+  const updated = { ...existing, start: start.toISOString(), end: end.toISOString(), updatedAt: nowIso() }
+  await db.events.put(updated)
+  await syncRemindersForEvent(updated)
+}
+
 async function syncRemindersForEvent(event: EventItem) {
   await db.transaction('rw', db.reminders, async () => {
     await db.reminders.where('eventId').equals(event.id).delete()

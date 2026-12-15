@@ -149,3 +149,42 @@ export async function markReminderFired(id: string) {
 export async function markReminderMissed(id: string) {
   await db.reminders.update(id, { status: 'missed', updatedAt: nowIso() })
 }
+
+export async function dismissReminder(id: string) {
+  await db.reminders.update(id, { status: 'dismissed', updatedAt: nowIso() })
+}
+
+export async function snoozeReminder(id: string, minutes: number) {
+  const reminder = await db.reminders.get(id)
+  if (!reminder) return
+  const event = await db.events.get(reminder.eventId)
+  if (!event) {
+    await db.reminders.update(id, { status: 'cancelled', updatedAt: nowIso() })
+    return
+  }
+  const now = nowIso()
+  const triggerAt = new Date(Date.now() + minutes * 60_000).toISOString()
+  await db.reminders.add({
+    id: newId(),
+    eventId: reminder.eventId,
+    triggerAt,
+    minutesBefore: reminder.minutesBefore,
+    type: reminder.type,
+    status: 'pending',
+    firedAt: null,
+    message: `${event.title} (snoozed)`,
+    createdAt: now,
+    updatedAt: now,
+  })
+  await db.reminders.update(id, { status: 'dismissed', updatedAt: now })
+}
+
+export async function listReminderStatuses(limit = 20) {
+  const [reminders, events] = await Promise.all([db.reminders.toArray(), db.events.toArray()])
+  const eventMap = new Map(events.map((e) => [e.id, e]))
+  const sorted = reminders.sort((a, b) => b.triggerAt.localeCompare(a.triggerAt)).slice(0, limit)
+  return sorted.map((r) => ({
+    ...r,
+    eventTitle: eventMap.get(r.eventId)?.title ?? 'Deleted event',
+  }))
+}
