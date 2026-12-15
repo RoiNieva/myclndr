@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie'
-import type { Category, EventItem, Reminder, Settings } from '@/types'
+import type { Category, EventItem, Reminder, Settings, TodoItem } from '@/types'
 import { getDefaultSettings, newId, nowIso } from '@/lib/date/utils'
 
 export class MyClndrDB extends Dexie {
@@ -7,6 +7,7 @@ export class MyClndrDB extends Dexie {
   categories!: Table<Category, string>
   reminders!: Table<Reminder, string>
   settings!: Table<Settings, string>
+  todos!: Table<TodoItem, string>
 
   constructor() {
     super('myclndr')
@@ -15,6 +16,13 @@ export class MyClndrDB extends Dexie {
       categories: 'id, name, isDefault',
       reminders: 'id, eventId, triggerAt, status, [status+triggerAt]',
       settings: 'id',
+    })
+    this.version(2).stores({
+      events: 'id, start, end, categoryId, status, updatedAt, [start+end]',
+      categories: 'id, name, isDefault',
+      reminders: 'id, eventId, triggerAt, status, [status+triggerAt]',
+      settings: 'id',
+      todos: 'id, date, completed, createdAt, [date+completed]',
     })
 
     this.on('populate', () => {

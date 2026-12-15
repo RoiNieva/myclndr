@@ -87,7 +87,7 @@ export default function SettingsPage() {
         : 'Merge this backup into current MyClndr data on this device?')
       if (!ok) { setBusyBackup(false); return }
       const result = await importBackup(parsed, importMode)
-      setBackupMsg(`Import complete (${result.events} events, ${result.categories} categories, ${result.reminders} reminders). Reloading...`)
+      setBackupMsg(`Import complete (${result.events} events, ${result.categories} categories, ${result.reminders} reminders, ${result.todos} todos). Reloading...`)
       setTimeout(() => window.location.reload(), 800)
     } catch (e) {
       setBackupMsg(e instanceof Error ? e.message : 'Import failed.')
@@ -247,7 +247,7 @@ export default function SettingsPage() {
 
         <section className="card-surface rounded-2xl border border-[var(--border)] bg-white/90 p-5 shadow-[var(--shadow)]">
           <h3 className="text-base font-semibold text-[var(--text)]">Backup &amp; restore (local)</h3>
-          <p className="mt-2 text-sm text-[var(--text-muted)]">Export your local data to a JSON file, or import a backup on this device.</p>
+          <p className="mt-2 text-sm text-[var(--text-muted)]">Export your local data (events, to-dos, settings) to a JSON file, or import a backup on this device.</p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <button type="button" onClick={handleExportBackup} disabled={busyBackup} className="rounded-xl border border-[color-mix(in_srgb,var(--accent-blue)_30%,white)] bg-[var(--accent-blue-soft)] px-4 py-2.5 text-sm font-medium text-[var(--accent-blue-strong)] shadow-[var(--shadow)] hover:bg-[var(--accent-blue-mid)] disabled:opacity-60">Export backup</button>
             <label className="rounded-xl border border-[var(--border)] bg-white px-4 py-2.5 text-sm text-[var(--text-muted)] shadow-[var(--shadow)] hover:bg-[var(--bg-muted)] cursor-pointer">

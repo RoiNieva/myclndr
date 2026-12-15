@@ -1,5 +1,5 @@
 import { db } from './database'
-import type { Category, EventItem, Reminder, Settings } from '@/types'
+import type { Category, EventItem, Reminder, Settings, TodoItem } from '@/types'
 import { getDefaultSettings, newId, nowIso } from '@/lib/date/utils'
 
 export interface MyClndrBackupV1 {
@@ -11,17 +11,19 @@ export interface MyClndrBackupV1 {
     categories: Category[]
     reminders: Reminder[]
     settings: Settings | null
+    todos: TodoItem[]
   }
 }
 
 function asArray<T>(v: unknown): T[] { return Array.isArray(v) ? (v as T[]) : [] }
 
 export async function exportBackup(): Promise<MyClndrBackupV1> {
-  const [events, categories, reminders, settingsRow] = await Promise.all([
+  const [events, categories, reminders, settingsRow, todos] = await Promise.all([
     db.events.toArray(),
     db.categories.toArray(),
     db.reminders.toArray(),
     db.settings.get('app_settings'),
+    db.todos.toArray(),
   ])
   return {
     format: 'myclndr-backup',
@@ -32,6 +34,7 @@ export async function exportBackup(): Promise<MyClndrBackupV1> {
       categories,
       reminders,
       settings: settingsRow ?? null,
+      todos,
     },
   }
 }
@@ -113,6 +116,22 @@ function normalizeReminders(items: unknown): Reminder[] {
   })
 }
 
+function normalizeTodos(items: unknown): TodoItem[] {
+  return asArray<any>(items).flatMap((t) => {
+    if (!t || typeof t !== 'object') return []
+    if (typeof t.id !== 'string' || typeof t.date !== 'string' || typeof t.text !== 'string') return []
+    const now = nowIso()
+    return [{
+      id: t.id,
+      date: t.date,
+      text: t.text,
+      completed: Boolean(t.completed),
+      createdAt: typeof t.createdAt === 'string' ? t.createdAt : now,
+      updatedAt: typeof t.updatedAt === 'string' ? t.updatedAt : now,
+    } as TodoItem]
+  })
+}
+
 export async function importBackup(raw: unknown, mode: 'replace' | 'merge' = 'replace') {
   if (!raw || typeof raw !== 'object') throw new Error('Invalid backup file.')
   const obj = raw as any
@@ -121,21 +140,24 @@ export async function importBackup(raw: unknown, mode: 'replace' | 'merge' = 're
   const categories = normalizeCategories(data.categories)
   const reminders = normalizeReminders(data.reminders)
   const settings = normalizeSettings(data.settings)
+  const todos = normalizeTodos(data.todos)
 
-  await db.transaction('rw', db.events, db.categories, db.reminders, db.settings, async () => {
+  await db.transaction('rw', db.events, db.categories, db.reminders, db.settings, db.todos, async () => {
     if (mode === 'replace') {
-      await Promise.all([db.events.clear(), db.categories.clear(), db.reminders.clear(), db.settings.clear()])
+      await Promise.all([db.events.clear(), db.categories.clear(), db.reminders.clear(), db.settings.clear(), db.todos.clear()])
       if (categories.length) await db.categories.bulkPut(categories)
       if (events.length) await db.events.bulkPut(events)
       if (reminders.length) await db.reminders.bulkPut(reminders)
+      if (todos.length) await db.todos.bulkPut(todos)
       await db.settings.put(settings)
     } else {
       if (categories.length) await db.categories.bulkPut(categories)
       if (events.length) await db.events.bulkPut(events)
       if (reminders.length) await db.reminders.bulkPut(reminders)
+      if (todos.length) await db.todos.bulkPut(todos)
       await db.settings.put(settings)
     }
   })
 
-  return { events: events.length, categories: categories.length, reminders: reminders.length }
+  return { events: events.length, categories: categories.length, reminders: reminders.length, todos: todos.length }
 }

@@ -1,5 +1,5 @@
 /* MyClndr service worker (simple PWA shell cache) */
-const CACHE_NAME = 'myclndr-shell-v3';
+const CACHE_NAME = 'myclndr-shell-v4';
 const APP_SHELL = [
   '/',
   '/index.html',

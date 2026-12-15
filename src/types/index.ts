@@ -46,6 +46,15 @@ export interface Reminder {
   updatedAt: string
 }
 
+export interface TodoItem {
+  id: string
+  date: string // YYYY-MM-DD local date key
+  text: string
+  completed: boolean
+  createdAt: string
+  updatedAt: string
+}
+
 export type ThemeMode = 'light' | 'dark' | 'system'
 export type TimeFormat = '12h' | '24h'
 
