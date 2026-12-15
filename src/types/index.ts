@@ -1,5 +1,6 @@
 export type EventStatus = 'scheduled' | 'completed' | 'cancelled'
 export type RecurrenceRule = 'none' | 'daily' | 'weekly' | 'monthly'
+export type RecurrenceEnd = 'never' | 'on_date' | 'after_count'
 
 export interface EventItem {
   id: string
@@ -15,6 +16,9 @@ export interface EventItem {
   reminderMinutes: number[]
   status: EventStatus
   recurrenceRule: RecurrenceRule
+  recurrenceEnd: RecurrenceEnd
+  recurrenceUntil?: string | null // YYYY-MM-DD (inclusive) for on_date
+  recurrenceCount?: number | null // total occurrences including first
   seriesId?: string | null
   createdAt: string
   updatedAt: string
@@ -51,6 +55,8 @@ export interface TodoItem {
   date: string // YYYY-MM-DD local date key
   text: string
   completed: boolean
+  dueTime?: string | null // HH:mm
+  order: number
   createdAt: string
   updatedAt: string
 }
@@ -106,4 +112,7 @@ export interface EventDraft {
   reminderMinutes: number[]
   status: EventStatus
   recurrenceRule: RecurrenceRule
+  recurrenceEnd: RecurrenceEnd
+  recurrenceUntil: string
+  recurrenceCount: number
 }

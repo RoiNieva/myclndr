@@ -57,6 +57,8 @@ function normalizeEvents(items: unknown): EventItem[] {
     if (!e || typeof e !== 'object') return []
     if (typeof e.id !== 'string' || typeof e.start !== 'string' || typeof e.end !== 'string') return []
     const now = nowIso()
+    const recurrenceRule = e.recurrenceRule === 'daily' || e.recurrenceRule === 'weekly' || e.recurrenceRule === 'monthly' ? e.recurrenceRule : 'none'
+    const recurrenceEnd = e.recurrenceEnd === 'on_date' || e.recurrenceEnd === 'after_count' ? e.recurrenceEnd : 'never'
     return [{
       id: e.id || newId(),
       title: typeof e.title === 'string' && e.title.trim() ? e.title : 'Untitled event',
@@ -70,7 +72,10 @@ function normalizeEvents(items: unknown): EventItem[] {
       color: typeof e.color === 'string' ? e.color : null,
       reminderMinutes: Array.isArray(e.reminderMinutes) ? e.reminderMinutes.filter((n: unknown) => typeof n === 'number') : [],
       status: e.status === 'completed' || e.status === 'cancelled' ? e.status : 'scheduled',
-      recurrenceRule: e.recurrenceRule === 'daily' || e.recurrenceRule === 'weekly' || e.recurrenceRule === 'monthly' ? e.recurrenceRule : 'none',
+      recurrenceRule,
+      recurrenceEnd: recurrenceRule === 'none' ? 'never' : recurrenceEnd,
+      recurrenceUntil: typeof e.recurrenceUntil === 'string' ? e.recurrenceUntil : null,
+      recurrenceCount: typeof e.recurrenceCount === 'number' && Number.isFinite(e.recurrenceCount) ? e.recurrenceCount : null,
       seriesId: typeof e.seriesId === 'string' ? e.seriesId : null,
       createdAt: typeof e.createdAt === 'string' ? e.createdAt : now,
       updatedAt: typeof e.updatedAt === 'string' ? e.updatedAt : now,
@@ -126,6 +131,8 @@ function normalizeTodos(items: unknown): TodoItem[] {
       date: t.date,
       text: t.text,
       completed: Boolean(t.completed),
+      dueTime: typeof t.dueTime === 'string' ? t.dueTime : null,
+      order: typeof t.order === 'number' && Number.isFinite(t.order) ? t.order : 0,
       createdAt: typeof t.createdAt === 'string' ? t.createdAt : now,
       updatedAt: typeof t.updatedAt === 'string' ? t.updatedAt : now,
     } as TodoItem]

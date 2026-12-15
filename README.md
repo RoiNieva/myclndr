@@ -7,7 +7,7 @@ It is being built as a **local-first web app + installable PWA** (free to host o
 
 ## Status
 
-**Milestone 4 (complete):** reliability fixes, local backup/restore, and PWA/QA polish.
+**Milestone 5.1 (complete):** planning polish (recurrence end controls + daily to-do upgrades).
 
 - [x] Milestone 0: scaffold + app shell + deploy-ready setup
 - [x] Milestone 1: local-first data model + event CRUD + settings persistence

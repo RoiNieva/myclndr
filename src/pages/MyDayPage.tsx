@@ -4,7 +4,7 @@ import { useAppContext } from '@/app/AppContext'
 import { formatDayHeading, formatDisplayTime } from '@/lib/date/utils'
 import { expandEventsForDay } from '@/lib/date/recurrence'
 import { buildDaySummary, isSpeechSupported, speak, stopSpeaking } from '@/lib/voice/tts'
-import { clearCompletedTodos, createTodo, dayKey, deleteTodo, listTodosForDate, updateTodo } from '@/lib/db/todos'
+import { carryOverUnfinishedTodos, clearCompletedTodos, createTodo, dayKey, deleteTodo, listTodosForDate, moveTodo, updateTodo } from '@/lib/db/todos'
 
 export default function MyDayPage() {
   const { events, categories, settings, openNewEvent, openEditEvent } = useAppContext()
@@ -12,9 +12,12 @@ export default function MyDayPage() {
   const todayKey = dayKey(today)
   const [voiceMessage, setVoiceMessage] = useState<string | null>(null)
   const [todoText, setTodoText] = useState('')
+  const [todoDueTime, setTodoDueTime] = useState('')
   const [editingTodoId, setEditingTodoId] = useState<string | null>(null)
   const [editingTodoText, setEditingTodoText] = useState('')
+  const [editingTodoDueTime, setEditingTodoDueTime] = useState('')
   const todos = useLiveQuery(() => listTodosForDate(todayKey), [todayKey], []) ?? []
+  const yesterdayKey = dayKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1))
 
   function handleReadDay() {
     if (!isSpeechSupported()) {
@@ -25,7 +28,7 @@ export default function MyDayPage() {
       setVoiceMessage('Voice is turned off in Settings.')
       return
     }
-    const summary = buildDaySummary(events, settings.timeFormat, today)
+    const summary = buildDaySummary(events, settings.timeFormat, today, todos)
     const ok = speak(summary, settings.voice)
     setVoiceMessage(ok ? 'Reading your schedule...' : 'Could not start voice playback.')
   }
@@ -106,10 +109,11 @@ export default function MyDayPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="text-base font-semibold text-[var(--text)]">Daily to-do list</h3>
-              <p className="mt-1 text-sm text-[var(--text-muted)]">Simple tasks for today. Check off, edit, or remove them anytime.</p>
+              <p className="mt-1 text-sm text-[var(--text-muted)]">Tasks for today. Add a time, reorder, edit, and check off as you go.</p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-full bg-[var(--accent-blue-soft)] px-3 py-1 text-xs font-medium text-[var(--accent-blue-strong)] border border-[color-mix(in_srgb,var(--accent-blue)_20%,white)]">{todos.filter((t) => !t.completed).length} open</span>
+              <button type="button" onClick={() => { void carryOverUnfinishedTodos(yesterdayKey, todayKey).then((n) => setVoiceMessage(n ? `Carried over ${n} unfinished task${n === 1 ? '' : 's'} from yesterday.` : 'No unfinished tasks to carry over.')) }} className="rounded-lg px-2 py-1 text-xs text-[var(--accent-blue-strong)] hover:bg-[var(--accent-blue-soft)]">Carry over unfinished</button>
               {todos.some((t) => t.completed) && (
                 <button type="button" onClick={() => { void clearCompletedTodos(todayKey) }} className="rounded-lg px-2 py-1 text-xs text-[var(--text-muted)] hover:bg-[var(--bg-muted)]">Clear completed</button>
               )}
@@ -122,8 +126,9 @@ export default function MyDayPage() {
               e.preventDefault()
               const text = todoText.trim()
               if (!text) return
-              void createTodo(todayKey, text)
+              void createTodo(todayKey, text, todoDueTime || null)
               setTodoText('')
+              setTodoDueTime('')
             }}
           >
             <input
@@ -132,6 +137,13 @@ export default function MyDayPage() {
               placeholder="Add a task for today..."
               className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm"
             />
+            <input
+              type="time"
+              value={todoDueTime}
+              onChange={(e) => setTodoDueTime(e.target.value)}
+              className="rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm sm:w-40"
+              aria-label="Due time (optional)"
+            />
             <button type="submit" className="rounded-xl bg-[linear-gradient(135deg,var(--accent-strong)_0%,#6f8f74_100%)] px-4 py-2.5 text-sm font-medium text-white shadow-[var(--shadow)] hover:shadow-[var(--shadow-hover)]">Add task</button>
           </form>
 
@@ -139,8 +151,8 @@ export default function MyDayPage() {
             <p className="mt-4 text-sm text-[var(--text-muted)]">No tasks for today yet.</p>
           ) : (
             <ul className="mt-4 space-y-2">
-              {todos.map((todo) => (
-                <li key={todo.id} className="flex items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5">
+              {todos.map((todo, idx) => (
+                <li key={todo.id} className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 sm:flex-nowrap">
                   <input
                     type="checkbox"
                     checked={todo.completed}
@@ -149,51 +161,62 @@ export default function MyDayPage() {
                   />
                   <div className="min-w-0 flex-1">
                     {editingTodoId === todo.id ? (
-                      <input
-                        value={editingTodoText}
-                        onChange={(e) => setEditingTodoText(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            const text = editingTodoText.trim()
-                            if (text) void updateTodo(todo.id, { text })
-                            setEditingTodoId(null)
-                          }
-                          if (e.key === 'Escape') setEditingTodoId(null)
-                        }}
-                        className="w-full rounded-lg border border-[var(--border)] bg-white px-2 py-1.5 text-sm"
-                        autoFocus
-                      />
+                      <div className="flex flex-col gap-2 sm:flex-row">
+                        <input
+                          value={editingTodoText}
+                          onChange={(e) => setEditingTodoText(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              const text = editingTodoText.trim()
+                              if (text) void updateTodo(todo.id, { text, dueTime: editingTodoDueTime || null })
+                              setEditingTodoId(null)
+                            }
+                            if (e.key === 'Escape') setEditingTodoId(null)
+                          }}
+                          className="w-full rounded-lg border border-[var(--border)] bg-white px-2 py-1.5 text-sm"
+                          autoFocus
+                        />
+                        <input type="time" value={editingTodoDueTime} onChange={(e) => setEditingTodoDueTime(e.target.value)} className="rounded-lg border border-[var(--border)] bg-white px-2 py-1.5 text-sm sm:w-36" />
+                      </div>
                     ) : (
-                      <p className={`text-sm ${todo.completed ? 'text-[var(--text-muted)] line-through' : 'text-[var(--text)]'}`}>{todo.text}</p>
+                      <div className="flex items-center gap-2">
+                        {todo.dueTime ? <span className="rounded-md bg-[var(--accent-blue-soft)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--accent-blue-strong)]">{todo.dueTime}</span> : null}
+                        <p className={`text-sm ${todo.completed ? 'text-[var(--text-muted)] line-through' : 'text-[var(--text)]'}`}>{todo.text}</p>
+                      </div>
                     )}
                   </div>
-                  {editingTodoId === todo.id ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const text = editingTodoText.trim()
-                        if (text) void updateTodo(todo.id, { text })
-                        setEditingTodoId(null)
-                      }}
-                      className="rounded-lg px-2 py-1 text-xs text-[var(--accent-blue-strong)] hover:bg-[var(--accent-blue-soft)]"
-                    >
-                      Save
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => { setEditingTodoId(todo.id); setEditingTodoText(todo.text) }}
-                      className="rounded-lg px-2 py-1 text-xs text-[var(--text-muted)] hover:bg-[var(--bg-muted)]"
-                    >
-                      Edit
-                    </button>
-                  )}
-                  <button type="button" onClick={() => { void deleteTodo(todo.id) }} className="rounded-lg px-2 py-1 text-xs text-[#a44a42] hover:bg-[#fbeae8]">Delete</button>
+                  <div className="ml-auto flex items-center gap-1">
+                    <button type="button" onClick={() => { void moveTodo(todo.id, 'up') }} disabled={idx === 0} className="rounded-lg px-2 py-1 text-xs text-[var(--text-muted)] hover:bg-[var(--bg-muted)] disabled:opacity-40" aria-label="Move up">↑</button>
+                    <button type="button" onClick={() => { void moveTodo(todo.id, 'down') }} disabled={idx === todos.length - 1} className="rounded-lg px-2 py-1 text-xs text-[var(--text-muted)] hover:bg-[var(--bg-muted)] disabled:opacity-40" aria-label="Move down">↓</button>
+                    {editingTodoId === todo.id ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const text = editingTodoText.trim()
+                          if (text) void updateTodo(todo.id, { text, dueTime: editingTodoDueTime || null })
+                          setEditingTodoId(null)
+                        }}
+                        className="rounded-lg px-2 py-1 text-xs text-[var(--accent-blue-strong)] hover:bg-[var(--accent-blue-soft)]"
+                      >
+                        Save
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => { setEditingTodoId(todo.id); setEditingTodoText(todo.text); setEditingTodoDueTime(todo.dueTime ?? '') }}
+                        className="rounded-lg px-2 py-1 text-xs text-[var(--text-muted)] hover:bg-[var(--bg-muted)]"
+                      >
+                        Edit
+                      </button>
+                    )}
+                    <button type="button" onClick={() => { void deleteTodo(todo.id) }} className="rounded-lg px-2 py-1 text-xs text-[#a44a42] hover:bg-[#fbeae8]">Delete</button>
+                  </div>
                 </li>
               ))}
             </ul>
           )}
         </section>
+
         <section className="card-surface rounded-2xl border border-[var(--border)] bg-white/90 p-5 shadow-[var(--shadow)] lg:col-span-2">
           <div className="flex items-center justify-between gap-4">
             <h3 className="text-base font-semibold text-[var(--text)]">Today’s schedule</h3>

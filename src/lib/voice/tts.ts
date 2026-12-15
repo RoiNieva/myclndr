@@ -1,5 +1,6 @@
-import type { EventItem, Settings } from '@/types'
+import type { EventItem, Settings, TodoItem } from '@/types'
 import { formatDisplayTime } from '@/lib/date/utils'
+import { expandEventsForDay } from '@/lib/date/recurrence'
 
 export function isSpeechSupported() {
   return typeof window !== 'undefined' && 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window
@@ -37,52 +38,21 @@ function clamp(n: number, min: number, max: number) {
   return Math.min(max, Math.max(min, n))
 }
 
-export function buildDaySummary(events: EventItem[], timeFormat: Settings['timeFormat'], date = new Date()): string {
-  // include recurring occurrences for this day
-  const sameDay = events
-    .flatMap((e) => {
-      const start = new Date(e.start)
-      if (Number.isNaN(start.getTime()) || e.status === 'cancelled') return []
-      const rule = e.recurrenceRule ?? 'none'
-      let matches = false
-      if (rule === 'none') {
-        matches = start.getFullYear() === date.getFullYear() && start.getMonth() === date.getMonth() && start.getDate() === date.getDate()
-      } else if (rule === 'daily') {
-        const base = new Date(start.getFullYear(), start.getMonth(), start.getDate())
-        const day = new Date(date.getFullYear(), date.getMonth(), date.getDate())
-        matches = day >= base
-      } else if (rule === 'weekly') {
-        const base = new Date(start.getFullYear(), start.getMonth(), start.getDate())
-        const day = new Date(date.getFullYear(), date.getMonth(), date.getDate())
-        matches = day >= base && start.getDay() === date.getDay()
-      } else if (rule === 'monthly') {
-        const base = new Date(start.getFullYear(), start.getMonth(), start.getDate())
-        const day = new Date(date.getFullYear(), date.getMonth(), date.getDate())
-        const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate()
-        const target = Math.min(start.getDate(), lastDay)
-        matches = day >= base && date.getDate() === target
-      }
-      if (!matches) return []
-      const occStart = new Date(date)
-      occStart.setHours(start.getHours(), start.getMinutes(), start.getSeconds(), start.getMilliseconds())
-      return [{ ...e, start: occStart.toISOString() }]
-    })
-    .sort((a, b) => a.start.localeCompare(b.start))
-
-  const dayName = date.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })
-  if (sameDay.length === 0) {
-    return `Here is your schedule for ${dayName}. You have no plans scheduled. Enjoy your clear day.`
+export function buildDaySummary(events: EventItem[], timeFormat: Settings['timeFormat'], date = new Date(), todos: TodoItem[] = []): string {
+  const todays = expandEventsForDay(events, date).filter((o) => o.event.status !== 'cancelled')
+  const openTodos = todos.filter((t) => !t.completed)
+  if (todays.length === 0 && openTodos.length === 0) return 'You have no events or to-dos scheduled for today.'
+  const parts: string[] = []
+  parts.push(`Here is your day. You have ${todays.length} ${todays.length === 1 ? 'event' : 'events'}${openTodos.length ? ` and ${openTodos.length} open ${openTodos.length === 1 ? 'to-do' : 'to-dos'}` : ''}.`)
+  for (const occ of todays.slice(0, 8)) {
+    const time = occ.event.allDay ? 'All day' : formatDisplayTime(occ.occurrenceStart, timeFormat)
+    parts.push(`${time}: ${occ.event.title}${occ.event.location ? ` at ${occ.event.location}` : ''}.`)
   }
-
-  const count = sameDay.length
-  const parts = sameDay.slice(0, 8).map((e) => {
-    const time = e.allDay ? 'All day' : formatDisplayTime(e.start, timeFormat)
-    const loc = e.location ? ` at ${e.location}` : ''
-    return `${time}: ${e.title}${loc}`
-  })
-
-  const more = count > 8 ? ` You have ${count - 8} more items on your calendar.` : ''
-  return `Here is your schedule for ${dayName}. You have ${count} ${count === 1 ? 'item' : 'items'}. ${parts.join('. ')}.${more}`
+  if (todays.length > 8) parts.push(`And ${todays.length - 8} more events.`)
+  if (openTodos.length) {
+    parts.push(`Open to-dos: ${openTodos.slice(0, 5).map((t) => t.text).join(', ')}${openTodos.length > 5 ? `, and ${openTodos.length - 5} more.` : '.'}`)
+  }
+  return parts.join(' ')
 }
 
 export function buildReminderMessage(title: string, minutesBefore: number) {

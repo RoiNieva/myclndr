@@ -1,6 +1,6 @@
-import { addDays, addMonths, addWeeks, parseISO } from 'date-fns'
+import { parseISO } from 'date-fns'
 import type { EventDraft, EventItem } from '@/types'
-import { getEventDurationMs, occursOnDay } from './recurrence'
+import { advanceDate, getEventDurationMs, isOccurrenceWithinEnd, occursOnDay } from './recurrence'
 
 export interface ConflictHit {
   eventId: string
@@ -11,13 +11,6 @@ export interface ConflictHit {
 
 function intervalsOverlap(aStart: number, aEnd: number, bStart: number, bEnd: number) {
   return aStart < bEnd && bStart < aEnd
-}
-
-function advance(date: Date, rule: EventDraft['recurrenceRule']): Date {
-  if (rule === 'daily') return addDays(date, 1)
-  if (rule === 'weekly') return addWeeks(date, 1)
-  if (rule === 'monthly') return addMonths(date, 1)
-  return date
 }
 
 function draftOccurrences(draft: EventDraft, maxCount: number): Array<{ start: Date; end: Date }> {
@@ -32,8 +25,9 @@ function draftOccurrences(draft: EventDraft, maxCount: number): Array<{ start: D
   const out: Array<{ start: Date; end: Date }> = []
   let cursor = new Date(start)
   for (let i = 0; i < maxCount; i++) {
+    if (!isOccurrenceWithinEnd(draft, cursor, i)) break
     out.push({ start: new Date(cursor), end: new Date(cursor.getTime() + duration) })
-    const next = advance(cursor, rule)
+    const next = advanceDate(cursor, rule)
     if (next.getTime() === cursor.getTime()) break
     cursor = next
   }

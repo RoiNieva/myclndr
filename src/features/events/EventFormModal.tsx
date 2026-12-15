@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { Category, EventDraft, EventItem, RecurrenceRule } from '@/types'
+import type { Category, EventDraft, EventItem, RecurrenceEnd, RecurrenceRule } from '@/types'
 import { fromLocalInputValue, getTimeZone, makeDefaultEventTimes, toLocalInputValue } from '@/lib/date/utils'
 
 interface Props {
@@ -15,6 +15,14 @@ interface Props {
   onDelete?: () => Promise<void>
 }
 
+function toDateInputValue(isoOrDate: string | Date): string {
+  const d = typeof isoOrDate === 'string' ? new Date(isoOrDate) : isoOrDate
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
 function toDraft(initial: EventItem | null | undefined, initialStart: string | undefined, initialEnd: string | undefined, defaultDurationMinutes: number, defaultReminderMinutes: number, defaultCategoryId: string): EventDraft {
   if (initial) {
     return {
@@ -28,6 +36,9 @@ function toDraft(initial: EventItem | null | undefined, initialStart: string | u
       reminderMinutes: initial.reminderMinutes.length ? initial.reminderMinutes : [defaultReminderMinutes],
       status: initial.status,
       recurrenceRule: (initial.recurrenceRule ?? 'none') as RecurrenceRule,
+      recurrenceEnd: (initial.recurrenceEnd ?? 'never') as RecurrenceEnd,
+      recurrenceUntil: initial.recurrenceUntil ?? toDateInputValue(initial.start),
+      recurrenceCount: initial.recurrenceCount ?? 10,
     }
   }
   const defaults = initialStart && initialEnd
@@ -44,6 +55,9 @@ function toDraft(initial: EventItem | null | undefined, initialStart: string | u
     reminderMinutes: [defaultReminderMinutes],
     status: 'scheduled',
     recurrenceRule: 'none',
+    recurrenceEnd: 'never',
+    recurrenceUntil: toDateInputValue(defaults.start),
+    recurrenceCount: 10,
   }
 }
 
@@ -209,6 +223,31 @@ export default function EventFormModal({
                 </button>
               ))}
             </div>
+            {draft.recurrenceRule !== 'none' && (
+              <div className="mt-3 grid gap-3 rounded-xl border border-[color-mix(in_srgb,var(--accent-blue)_18%,white)] bg-[var(--accent-blue-soft)]/40 p-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium uppercase tracking-[0.12em] text-[var(--text-muted)]" htmlFor="event-repeat-end">Ends</label>
+                  <select id="event-repeat-end" value={draft.recurrenceEnd} onChange={(e) => update('recurrenceEnd', e.target.value as RecurrenceEnd)} className="w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2.5 text-sm">
+                    <option value="never">Never</option>
+                    <option value="on_date">On date</option>
+                    <option value="after_count">After N times</option>
+                  </select>
+                </div>
+                {draft.recurrenceEnd === 'on_date' && (
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium uppercase tracking-[0.12em] text-[var(--text-muted)]" htmlFor="event-repeat-until">End date</label>
+                    <input id="event-repeat-until" type="date" value={draft.recurrenceUntil} onChange={(e) => update('recurrenceUntil', e.target.value)} className="w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2.5 text-sm" />
+                  </div>
+                )}
+                {draft.recurrenceEnd === 'after_count' && (
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium uppercase tracking-[0.12em] text-[var(--text-muted)]" htmlFor="event-repeat-count">Number of times</label>
+                    <input id="event-repeat-count" type="number" min={1} max={365} value={draft.recurrenceCount} onChange={(e) => update('recurrenceCount', Math.max(1, Number(e.target.value) || 1))} className="w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2.5 text-sm" />
+                  </div>
+                )}
+                <p className="text-xs text-[var(--text-muted)] sm:col-span-2">Editing a repeating event updates the whole series (MVP).</p>
+              </div>
+            )}
             <p className="mt-2 text-xs text-[var(--text-muted)]">Repeating events show up automatically on future days.</p>
           </div>
 

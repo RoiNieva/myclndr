@@ -1,6 +1,7 @@
 import { db } from './database'
 import type { EventDraft, EventItem } from '@/types'
 import { getTimeZone, newId, nowIso } from '@/lib/date/utils'
+import { getNextOccurrenceStart } from '@/lib/date/recurrence'
 
 export async function listEvents(): Promise<EventItem[]> {
   return db.events.orderBy('start').toArray()
@@ -26,6 +27,9 @@ export async function createEvent(draft: EventDraft): Promise<EventItem> {
     reminderMinutes: [...draft.reminderMinutes].sort((a, b) => a - b),
     status: draft.status,
     recurrenceRule: draft.recurrenceRule ?? 'none',
+    recurrenceEnd: draft.recurrenceRule === 'none' ? 'never' : (draft.recurrenceEnd ?? 'never'),
+    recurrenceUntil: draft.recurrenceRule !== 'none' && draft.recurrenceEnd === 'on_date' ? (draft.recurrenceUntil || null) : null,
+    recurrenceCount: draft.recurrenceRule !== 'none' && draft.recurrenceEnd === 'after_count' ? (Number(draft.recurrenceCount) || 1) : null,
     seriesId: null,
     createdAt: now,
     updatedAt: now,
@@ -50,6 +54,9 @@ export async function updateEvent(id: string, draft: EventDraft): Promise<EventI
     reminderMinutes: [...draft.reminderMinutes].sort((a, b) => a - b),
     status: draft.status,
     recurrenceRule: draft.recurrenceRule ?? 'none',
+    recurrenceEnd: draft.recurrenceRule === 'none' ? 'never' : (draft.recurrenceEnd ?? 'never'),
+    recurrenceUntil: draft.recurrenceRule !== 'none' && draft.recurrenceEnd === 'on_date' ? (draft.recurrenceUntil || null) : null,
+    recurrenceCount: draft.recurrenceRule !== 'none' && draft.recurrenceEnd === 'after_count' ? (Number(draft.recurrenceCount) || 1) : null,
     updatedAt: nowIso(),
   }
   await db.events.put(updated)
@@ -89,34 +96,4 @@ async function syncRemindersForEvent(event: EventItem) {
     })
     await db.reminders.bulkAdd(reminders)
   })
-}
-
-function getNextOccurrenceStart(event: EventItem, from: Date): Date | null {
-  const base = new Date(event.start)
-  if (Number.isNaN(base.getTime())) return null
-  if (!event.recurrenceRule || event.recurrenceRule === 'none') {
-    return base
-  }
-  const limit = 3660 // ~10 years of daily occurrences max safeguard
-  let cursor = new Date(base)
-  for (let i = 0; i < limit; i++) {
-    if (cursor.getTime() >= from.getTime() - 60_000) return cursor
-    cursor = advanceRecurrence(cursor, event.recurrenceRule)
-  }
-  return null
-}
-
-function advanceRecurrence(date: Date, rule: EventItem['recurrenceRule']): Date {
-  const next = new Date(date)
-  if (rule === 'daily') next.setDate(next.getDate() + 1)
-  else if (rule === 'weekly') next.setDate(next.getDate() + 7)
-  else if (rule === 'monthly') {
-    const day = next.getDate()
-    const months = next.getMonth()
-    next.setDate(1)
-    next.setMonth(months + 1)
-    const lastDay = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate()
-    next.setDate(Math.min(day, lastDay))
-  }
-  return next
 }

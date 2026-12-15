@@ -1,6 +1,7 @@
 import { db } from '@/lib/db/database'
 import type { EventItem, Reminder } from '@/types'
 import { newId, nowIso } from '@/lib/date/utils'
+import { getNextOccurrenceStart as getNextOccurrenceStartForEvent } from '@/lib/date/recurrence'
 
 export function isNotificationSupported() {
   return typeof window !== 'undefined' && 'Notification' in window
@@ -39,31 +40,8 @@ export async function showBrowserNotification(title: string, body: string) {
   }
 }
 
-function advanceRecurrence(date: Date, rule: EventItem['recurrenceRule']): Date {
-  const next = new Date(date)
-  if (rule === 'daily') next.setDate(next.getDate() + 1)
-  else if (rule === 'weekly') next.setDate(next.getDate() + 7)
-  else if (rule === 'monthly') {
-    const day = next.getDate()
-    const months = next.getMonth()
-    next.setDate(1)
-    next.setMonth(months + 1)
-    const lastDay = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate()
-    next.setDate(Math.min(day, lastDay))
-  }
-  return next
-}
-
 function getNextOccurrenceStart(event: EventItem, from: Date): Date | null {
-  const base = new Date(event.start)
-  if (Number.isNaN(base.getTime())) return null
-  if (!event.recurrenceRule || event.recurrenceRule === 'none') return base
-  let cursor = new Date(base)
-  for (let i = 0; i < 3660; i++) {
-    if (cursor.getTime() >= from.getTime() - 60_000) return cursor
-    cursor = advanceRecurrence(cursor, event.recurrenceRule)
-  }
-  return null
+  return getNextOccurrenceStartForEvent(event, from)
 }
 
 async function scheduleNextRecurringReminder(event: EventItem, minutesBefore: number, from: Date) {
