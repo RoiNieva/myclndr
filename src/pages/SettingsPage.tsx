@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useAppContext } from '@/app/AppContext'
 import { saveSettings } from '@/lib/db/settings'
+import { exportBackup, importBackup } from '@/lib/db/backup'
 import { getNotificationPermission, isNotificationSupported, requestNotificationPermission } from '@/lib/notifications/reminders'
 import { getVoices, isSpeechSupported, speak, stopSpeaking } from '@/lib/voice/tts'
 import type { Settings, ThemeMode, TimeFormat } from '@/types'
@@ -12,6 +13,9 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false)
   const [notifPermission, setNotifPermission] = useState<string>(() => getNotificationPermission())
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([])
+  const [backupMsg, setBackupMsg] = useState<string | null>(null)
+  const [importMode, setImportMode] = useState<'replace' | 'merge'>('replace')
+  const [busyBackup, setBusyBackup] = useState(false)
 
   useEffect(() => {
     if (!isSpeechSupported()) return
@@ -46,6 +50,49 @@ export default function SettingsPage() {
       await saveSettings(next)
       setSaved(true)
       setTimeout(() => setSaved(false), 2000)
+    }
+  }
+
+  async function handleExportBackup() {
+    setBusyBackup(true)
+    setBackupMsg(null)
+    try {
+      const backup = await exportBackup()
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `myclndr-backup-${new Date().toISOString().slice(0,10)}.json`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+      setBackupMsg('Backup exported.')
+    } catch (e) {
+      setBackupMsg(e instanceof Error ? e.message : 'Export failed.')
+    } finally {
+      setBusyBackup(false)
+    }
+  }
+
+  async function handleImportBackup(file: File | null) {
+    if (!file) return
+    setBusyBackup(true)
+    setBackupMsg(null)
+    try {
+      const text = await file.text()
+      const parsed = JSON.parse(text)
+      const ok = window.confirm(importMode === 'replace'
+        ? 'Replace all current MyClndr data on this device with this backup?'
+        : 'Merge this backup into current MyClndr data on this device?')
+      if (!ok) { setBusyBackup(false); return }
+      const result = await importBackup(parsed, importMode)
+      setBackupMsg(`Import complete (${result.events} events, ${result.categories} categories, ${result.reminders} reminders). Reloading...`)
+      setTimeout(() => window.location.reload(), 800)
+    } catch (e) {
+      setBackupMsg(e instanceof Error ? e.message : 'Import failed.')
+    } finally {
+      setBusyBackup(false)
     }
   }
 
@@ -196,6 +243,23 @@ export default function SettingsPage() {
               <button type="button" onClick={() => stopSpeaking()} className="rounded-xl border border-[var(--border)] bg-white px-4 py-2 text-sm text-[var(--text-muted)] hover:bg-[var(--bg-muted)]">Stop</button>
             </div>
           </div>
+        </section>
+
+        <section className="card-surface rounded-2xl border border-[var(--border)] bg-white/90 p-5 shadow-[var(--shadow)]">
+          <h3 className="text-base font-semibold text-[var(--text)]">Backup &amp; restore (local)</h3>
+          <p className="mt-2 text-sm text-[var(--text-muted)]">Export your local data to a JSON file, or import a backup on this device.</p>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <button type="button" onClick={handleExportBackup} disabled={busyBackup} className="rounded-xl border border-[color-mix(in_srgb,var(--accent-blue)_30%,white)] bg-[var(--accent-blue-soft)] px-4 py-2.5 text-sm font-medium text-[var(--accent-blue-strong)] shadow-[var(--shadow)] hover:bg-[var(--accent-blue-mid)] disabled:opacity-60">Export backup</button>
+            <label className="rounded-xl border border-[var(--border)] bg-white px-4 py-2.5 text-sm text-[var(--text-muted)] shadow-[var(--shadow)] hover:bg-[var(--bg-muted)] cursor-pointer">
+              <input type="file" accept="application/json,.json" className="hidden" onChange={(e) => { void handleImportBackup(e.target.files?.[0] ?? null); e.currentTarget.value = '' }} />
+              Import backup
+            </label>
+            <select value={importMode} onChange={(e) => setImportMode(e.target.value as 'replace' | 'merge')} className="rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm">
+              <option value="replace">Replace current data</option>
+              <option value="merge">Merge into current data</option>
+            </select>
+          </div>
+          {backupMsg && <p className="mt-3 text-sm text-[var(--text-muted)]">{backupMsg}</p>}
         </section>
 
         <section className="card-surface rounded-2xl border border-[var(--border)] bg-white/90 p-5 shadow-[var(--shadow)]">

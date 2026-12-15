@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Category, EventDraft, EventItem, RecurrenceRule } from '@/types'
 import { fromLocalInputValue, getTimeZone, makeDefaultEventTimes, toLocalInputValue } from '@/lib/date/utils'
 
@@ -67,14 +67,36 @@ export default function EventFormModal({
   const [draft, setDraft] = useState<EventDraft>(seed)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const dialogRef = useRef<HTMLDivElement | null>(null)
+  const titleRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
     if (open) {
       setDraft(seed)
       setError(null)
       setSaving(false)
+      // focus first field
+      setTimeout(() => titleRef.current?.focus(), 0)
     }
   }, [open, seed])
+
+  useEffect(() => {
+    if (!open) return
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') { e.preventDefault(); onClose(); return }
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusables = dialogRef.current.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')
+        const list = Array.from(focusables).filter((el) => !el.hasAttribute('disabled'))
+        if (list.length === 0) return
+        const first = list[0]
+        const last = list[list.length - 1]
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [open, onClose])
 
   if (!open) return null
 
@@ -118,20 +140,20 @@ export default function EventFormModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-[rgba(47,42,40,0.22)] p-0 backdrop-blur-[3px] sm:items-center sm:p-4" role="dialog" aria-modal="true">
-      <div className="soft-appear max-h-[92vh] w-full overflow-auto rounded-t-3xl border border-[color-mix(in_srgb,var(--accent-blue)_18%,white)] bg-[linear-gradient(180deg,#ffffff_0%,#f8fbfd_100%)] p-5 shadow-[var(--shadow-hover)] sm:max-w-2xl sm:rounded-3xl">
+      <div ref={dialogRef} className="soft-appear max-h-[92vh] w-full overflow-auto rounded-t-3xl border border-[color-mix(in_srgb,var(--accent-blue)_18%,white)] bg-[linear-gradient(180deg,#ffffff_0%,#f8fbfd_100%)] p-5 shadow-[var(--shadow-hover)] sm:max-w-2xl sm:rounded-3xl">
         <div className="flex items-start justify-between gap-4 rounded-2xl bg-[linear-gradient(135deg,#eef7fc_0%,#ffffff_100%)] p-4 border border-[color-mix(in_srgb,var(--accent-blue)_14%,white)]">
           <div>
             <span className="pill-label">{initial ? 'Edit event' : 'New event'}</span>
             <h3 className="mt-2 text-xl font-semibold text-[var(--text)]">{initial ? 'Update your plan' : 'Add to your calendar'}</h3>
             <p className="mt-1 text-sm text-[var(--text-muted)]">Time zone: {getTimeZone()}</p>
           </div>
-          <button type="button" onClick={onClose} className="rounded-lg px-2 py-1 text-sm text-[var(--text-muted)] hover:bg-white hover:text-[var(--text)]">Close</button>
+          <button type="button" onClick={onClose} className="rounded-lg px-2 py-1 text-sm text-[var(--text-muted)] hover:bg-white hover:text-[var(--text)]" aria-label="Close dialog">Close</button>
         </div>
 
         <form className="mt-5 space-y-4" onSubmit={handleSubmit}>
           <div>
             <label className="mb-1.5 block text-sm font-medium text-[var(--text)]" htmlFor="event-title">Title *</label>
-            <input id="event-title" value={draft.title} onChange={(e) => update('title', e.target.value)} className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm outline-none focus:border-[var(--accent)]" placeholder="e.g. Doctor appointment" required />
+            <input ref={titleRef} id="event-title" value={draft.title} onChange={(e) => update('title', e.target.value)} className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2.5 text-sm outline-none focus:border-[var(--accent)]" placeholder="e.g. Doctor appointment" required />
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">

@@ -27,8 +27,29 @@ createRoot(document.getElementById('root')!).render(
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
-    void navigator.serviceWorker.register('/sw.js').catch((err) => {
+    void navigator.serviceWorker.register('/sw.js').then((reg) => {
+      // prompt for updates
+      reg.addEventListener('updatefound', () => {
+        const newWorker = reg.installing
+        if (!newWorker) return
+        newWorker.addEventListener('statechange', () => {
+          if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+            const shouldReload = window.confirm('A new version of MyClndr is available. Reload now?')
+            if (shouldReload) {
+              newWorker.postMessage({ type: 'SKIP_WAITING' })
+            }
+          }
+        })
+      })
+    }).catch((err) => {
       console.warn('Service worker registration failed:', err)
+    })
+
+    let refreshing = false
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (refreshing) return
+      refreshing = true
+      window.location.reload()
     })
   })
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAppContext } from '@/app/AppContext'
-import { getDueReminders, markReminderFired, showBrowserNotification } from '@/lib/notifications/reminders'
+import { getDueReminders, markReminderFired, showBrowserNotification, syncRecurringReminders } from '@/lib/notifications/reminders'
 import { buildReminderMessage, speak } from '@/lib/voice/tts'
 import { formatDisplayTime } from '@/lib/date/utils'
 
@@ -22,6 +22,8 @@ export default function ReminderCenter() {
       if (checkingRef.current) return
       checkingRef.current = true
       try {
+        // keep recurring reminders scheduled (repairs missed/after-fire gaps)
+        await syncRecurringReminders(new Date())
         const due = await getDueReminders(new Date())
         if (!mounted || due.length === 0) return
 
@@ -63,17 +65,17 @@ export default function ReminderCenter() {
   return (
     <div className="pointer-events-none fixed right-4 bottom-4 z-50 flex w-[min(360px,calc(100vw-2rem))] flex-col gap-2">
       {notices.map((n) => (
-        <div key={n.id} className="pointer-events-auto rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] p-4 shadow-[var(--shadow)]">
+        <div key={n.id} className="pointer-events-auto soft-appear rounded-2xl border border-[color-mix(in_srgb,var(--accent-blue)_20%,white)] bg-[linear-gradient(180deg,#ffffff_0%,#f3f9fc_100%)] p-4 shadow-[var(--shadow-hover)]">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-xs font-semibold tracking-[0.12em] text-[var(--accent-strong)] uppercase">Reminder</p>
-              <p className="mt-1 text-sm font-semibold text-[var(--text)]">{n.title}</p>
+              <p className="inline-flex rounded-full bg-[var(--accent-blue-soft)] px-2 py-0.5 text-[10px] font-semibold tracking-[0.12em] text-[var(--accent-blue-strong)] uppercase">Reminder</p>
+              <p className="mt-2 text-sm font-semibold text-[var(--text)]">{n.title}</p>
               <p className="mt-1 text-sm text-[var(--text-muted)]">{n.body}</p>
             </div>
             <button
               type="button"
               onClick={() => setNotices((prev) => prev.filter((x) => x.id !== n.id))}
-              className="rounded-md px-2 py-1 text-xs text-[var(--text-muted)] hover:bg-[var(--bg-muted)]"
+              className="rounded-md px-2 py-1 text-xs text-[var(--text-muted)] hover:bg-white"
               aria-label="Dismiss reminder"
             >
               Dismiss
